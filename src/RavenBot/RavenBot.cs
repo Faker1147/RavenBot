@@ -49,6 +49,8 @@ namespace RavenBot
         public float MoveSpeed = 1f;
         public float Health = 100f;
         public float DamageMult = 1f;
+        public float HealthRegenPerSecond = 0f;
+        public int AmmoRegenPerSecond = 0;
         public bool AlwaysCharge = false;
         public bool IgnoreFOV = false;
         public bool CanSprint = true;
@@ -60,6 +62,7 @@ namespace RavenBot
         public string WeaponGear2 = "";
         public string WeaponGear3 = "";
         public string CustomNames = "";
+        public string NamePrefix = "";
         public string SkinName = "";
         public bool ShowOverlay = true;
         public KeyCode ToggleKey = KeyCode.F8;
@@ -73,12 +76,19 @@ namespace RavenBot
             string[] lines = File.ReadAllLines(path, Encoding.UTF8);
             for (int i = 0; i < lines.Length; i++)
             {
-                string line = lines[i].Trim();
+                string rawLine = lines[i];
+                string line = rawLine.Trim();
                 if (line.Length == 0 || line[0] == '#' || line[0] == ';' || line[0] == '[') continue;
                 int eq = line.IndexOf('=');
                 if (eq <= 0) continue;
                 string key = line.Substring(0, eq).Trim();
                 string val = line.Substring(eq + 1).Trim();
+                if (key.Equals("nameprefix", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Preserve the literal prefix, including intentional leading/trailing spaces.
+                    int rawEq = rawLine.IndexOf('=');
+                    if (rawEq >= 0) val = rawLine.Substring(rawEq + 1);
+                }
                 c.Apply(key, val);
             }
             c.Sanitize();
@@ -111,6 +121,8 @@ namespace RavenBot
                 case "movespeed": MoveSpeed = ParseFloat(val, MoveSpeed); break;
                 case "health": Health = ParseFloat(val, Health); break;
                 case "damagemult": DamageMult = ParseFloat(val, DamageMult); break;
+                case "healthregenpersecond": HealthRegenPerSecond = ParseFloat(val, HealthRegenPerSecond); break;
+                case "ammoregenpersecond": AmmoRegenPerSecond = ParseInt(val, AmmoRegenPerSecond); break;
                 case "alwayscharge": AlwaysCharge = ParseBool(val, AlwaysCharge); break;
                 case "ignorefov": IgnoreFOV = ParseBool(val, IgnoreFOV); break;
                 case "cansprint": CanSprint = ParseBool(val, CanSprint); break;
@@ -122,6 +134,7 @@ namespace RavenBot
                 case "weapongear2": WeaponGear2 = val; break;
                 case "weapongear3": WeaponGear3 = val; break;
                 case "customnames": CustomNames = val; break;
+                case "nameprefix": NamePrefix = val; break;
                 case "skinname": SkinName = val; break;
                 case "showoverlay": ShowOverlay = ParseBool(val, ShowOverlay); break;
                 case "togglekey": ToggleKey = ParseKey(val, ToggleKey); break;
@@ -173,6 +186,8 @@ namespace RavenBot
             MoveSpeed = Mathf.Clamp(FixFloat(MoveSpeed, 1f), 0.2f, 3f);
             Health = Mathf.Clamp(FixFloat(Health, 100f), 10f, 2000f);
             DamageMult = Mathf.Clamp(FixFloat(DamageMult, 1f), 0.1f, 5f);
+            HealthRegenPerSecond = Mathf.Clamp(FixFloat(HealthRegenPerSecond, 0f), 0f, 2000f);
+            AmmoRegenPerSecond = Mathf.Clamp(AmmoRegenPerSecond, 0, 9999);
             WeaponPrimary = NormalizeWeaponValue(WeaponPrimary);
             WeaponSecondary = NormalizeWeaponValue(WeaponSecondary);
             WeaponGear1 = NormalizeWeaponValue(WeaponGear1);
@@ -180,6 +195,9 @@ namespace RavenBot
             WeaponGear3 = NormalizeWeaponValue(WeaponGear3);
             SkinName = NormalizeSkinName(SkinName);
             if (CustomNames == null) CustomNames = "";
+            if (NamePrefix == null) NamePrefix = "";
+            NamePrefix = NamePrefix.Replace("\r", " ").Replace("\n", " ").Replace("\0", "");
+            if (NamePrefix.Length > 64) NamePrefix = NamePrefix.Substring(0, 64);
         }
 
         public static string Serialize(BotConfig c)
@@ -202,6 +220,8 @@ namespace RavenBot
             sb.AppendLine("MoveSpeed=" + c.MoveSpeed.ToString("0.###", Inv));
             sb.AppendLine("Health=" + c.Health.ToString("0.###", Inv));
             sb.AppendLine("DamageMult=" + c.DamageMult.ToString("0.###", Inv));
+            sb.AppendLine("HealthRegenPerSecond=" + c.HealthRegenPerSecond.ToString("0.###", Inv));
+            sb.AppendLine("AmmoRegenPerSecond=" + c.AmmoRegenPerSecond.ToString(Inv));
             sb.AppendLine("AlwaysCharge=" + (c.AlwaysCharge ? "1" : "0"));
             sb.AppendLine("IgnoreFOV=" + (c.IgnoreFOV ? "1" : "0"));
             sb.AppendLine("CanSprint=" + (c.CanSprint ? "1" : "0"));
@@ -213,6 +233,7 @@ namespace RavenBot
             sb.AppendLine("WeaponGear2=" + (c.WeaponGear2 ?? ""));
             sb.AppendLine("WeaponGear3=" + (c.WeaponGear3 ?? ""));
             sb.AppendLine("CustomNames=" + (c.CustomNames ?? ""));
+            sb.AppendLine("NamePrefix=" + (c.NamePrefix ?? ""));
             sb.AppendLine("SkinName=" + (c.SkinName ?? ""));
             sb.AppendLine("ShowOverlay=" + (c.ShowOverlay ? "1" : "0"));
             sb.AppendLine("ToggleKey=" + c.ToggleKey);
@@ -276,8 +297,8 @@ namespace RavenBot
         public bool respawnScheduled;
         public float respawnAt;
         public string appliedSkin;
-        public string customName;
-        public bool hasCustomName;
+        public string baseName;
+        public string appliedName;
     }
 
     [BepInPlugin(Guid, "RavenBot", Version)]
@@ -285,7 +306,7 @@ namespace RavenBot
     public class RavenBotPlugin : BaseUnityPlugin
     {
         public const string Guid = "com.machenike.ravenbot";
-        public const string Version = "2.2.0";
+        public const string Version = "2.3.0";
         public static RavenBotPlugin Instance;
 
         BotConfig cfg = new BotConfig();
@@ -306,6 +327,8 @@ namespace RavenBot
         float liveSince = -1f;
         float nextSquadActionTime;
         float nextRuntimeApplyTime;
+        float regenTimer;
+        float nextRegenErrorLog;
         int nextSeed;
         int nameCursor;
         List<string> namePool = new List<string>();
@@ -685,6 +708,8 @@ namespace RavenBot
             liveSince = -1f;
             nextSquadActionTime = 0f;
             nextRuntimeApplyTime = 0f;
+            regenTimer = 0f;
+            nextRegenErrorLog = 0f;
             bots.Clear();
             botsByAi.Clear();
             retiredActors.Clear();
@@ -698,6 +723,7 @@ namespace RavenBot
             activeAm = null;
             liveSince = -1f;
             nextSquadActionTime = 0f;
+            regenTimer = 0f;
             bots.Clear();
             botsByAi.Clear();
             retiredActors.Clear();
@@ -726,6 +752,7 @@ namespace RavenBot
             if (!runtimeEnabled)
             {
                 liveSince = -1f;
+                regenTimer = 0f;
                 if (bots.Count > 0) DespawnAllBots();
                 return;
             }
@@ -751,12 +778,14 @@ namespace RavenBot
                 liveSince = now;
                 nextSquadActionTime = now + 0.75f;
                 nextRuntimeApplyTime = now + 0.5f;
+                regenTimer = 0f;
                 LogInfo("gameplay live; bots will start spawning after 0.75s");
             }
 
             List<int> activeTeams = GetActiveTeams();
             TrimBots(activeTeams);
             UpdateRespawnSchedules(now);
+            TickRegen(Time.deltaTime);
 
             if (now >= nextRuntimeApplyTime)
             {
@@ -907,6 +936,117 @@ namespace RavenBot
                 {
                     st.respawnScheduled = false;
                     st.respawnAt = 0f;
+                }
+            }
+        }
+
+        void TickRegen(float deltaTime)
+        {
+            if (cfg == null || (cfg.HealthRegenPerSecond <= 0f && cfg.AmmoRegenPerSecond <= 0))
+            {
+                regenTimer = 0f;
+                return;
+            }
+            if (deltaTime <= 0f) return;
+            regenTimer += deltaTime;
+            int pulses = 0;
+            while (regenTimer >= 1f && pulses < 60)
+            {
+                regenTimer -= 1f;
+                pulses++;
+            }
+            if (regenTimer > 1f) regenTimer = 0f;
+            for (int i = 0; i < pulses; i++) ApplyRegenPulse();
+        }
+
+        void ApplyRegenPulse()
+        {
+            bool heal = cfg.HealthRegenPerSecond > 0f;
+            bool replenishAmmo = cfg.AmmoRegenPerSecond > 0;
+            if (!heal && !replenishAmmo) return;
+            List<BotState> snapshot = new List<BotState>(bots.Values);
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                BotState st = snapshot[i];
+                if (st.actor == null || st.actor.dead) continue;
+                try
+                {
+                    if (heal)
+                    {
+                        float max = st.actor.maxHealth;
+                        if (max > 0f && st.actor.health < max)
+                        {
+                            float next = st.actor.health + cfg.HealthRegenPerSecond;
+                            if (next < st.actor.health || next > max) next = max;
+                            st.actor.health = next;
+                        }
+                    }
+                    if (replenishAmmo) RegenActorAmmo(st.actor, cfg.AmmoRegenPerSecond);
+                }
+                catch (Exception e)
+                {
+                    if (Time.unscaledTime >= nextRegenErrorLog)
+                    {
+                        nextRegenErrorLog = Time.unscaledTime + 5f;
+                        LogWarning("regen error: " + e.Message);
+                    }
+                }
+            }
+        }
+
+        void RegenActorAmmo(Actor actor, int amount)
+        {
+            if (actor == null || amount <= 0) return;
+            Weapon[] weapons = actor.weapons;
+            if (weapons == null) return;
+            HashSet<Weapon> visited = new HashSet<Weapon>();
+            for (int i = 0; i < weapons.Length; i++) AddReserveAmmo(weapons[i], amount, visited);
+        }
+
+        void AddReserveAmmo(Weapon weapon, int amount, HashSet<Weapon> visited)
+        {
+            if (weapon == null || visited.Contains(weapon)) return;
+            visited.Add(weapon);
+            try
+            {
+                if (weapon.configuration != null)
+                {
+                    int max = weapon.configuration.spareAmmo;
+                    int current = weapon.spareAmmo;
+                    if (max > 0 && current < max)
+                    {
+                        int next = current + amount;
+                        if (next < current || next > max) next = max;
+                        weapon.spareAmmo = next;
+                        weapon.OnAmmoChanged();
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                if (Time.unscaledTime >= nextRegenErrorLog)
+                {
+                    nextRegenErrorLog = Time.unscaledTime + 5f;
+                    LogWarning("ammo regen error: " + e.Message);
+                }
+            }
+            try
+            {
+                List<Weapon> alternatives = weapon.alternativeWeapons;
+                if (alternatives != null)
+                {
+                    for (int i = 0; i < alternatives.Count; i++)
+                    {
+                        AddReserveAmmo(alternatives[i], amount, visited);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                if (Time.unscaledTime >= nextRegenErrorLog)
+                {
+                    nextRegenErrorLog = Time.unscaledTime + 5f;
+                    LogWarning("ammo regen (subweapon) error: " + e.Message);
                 }
             }
         }
@@ -1079,17 +1219,17 @@ namespace RavenBot
             st.team = team;
             st.seed = nextSeed++;
             st.appliedSkin = null;
+            st.baseName = actor.name ?? "";
+            st.appliedName = null;
             bots[actor] = st;
             botsByAi[ai] = st;
             if (namePool.Count > 0)
             {
                 string n = namePool[nameCursor % namePool.Count];
                 nameCursor = (nameCursor + 1) % namePool.Count;
-                st.customName = n;
-                st.hasCustomName = true;
-                try { actor.name = n; }
-                catch (Exception e) { LogWarning("set actor name failed: " + e.Message); }
+                st.baseName = n;
             }
+            ApplyBotName(st);
             try { actor.maxHealth = Mathf.Clamp(cfg.Health, 10f, 2000f); }
             catch { }
             return st;
@@ -1144,11 +1284,11 @@ namespace RavenBot
             st.respawnScheduled = false;
             st.respawnAt = 0f;
             st.appliedSkin = null;
+            st.appliedName = null;
             bool spawned = false;
             try
             {
                 st.actor.maxHealth = cfg.Health;
-                if (st.hasCustomName && !string.IsNullOrEmpty(st.customName)) st.actor.name = st.customName;
                 WeaponManager.LoadoutSet forced = BuildLoadout(st.ai, st.team);
                 st.actor.SpawnAt(pos, Quaternion.identity, forced);
                 spawned = !st.actor.dead;
@@ -1175,11 +1315,11 @@ namespace RavenBot
             if (st == null || st.actor == null || st.ai == null) return false;
             ClearEngagement(st);
             st.appliedSkin = null;
+            st.appliedName = null;
             bool spawned = false;
             try
             {
                 st.actor.maxHealth = cfg.Health;
-                if (st.hasCustomName && !string.IsNullOrEmpty(st.customName)) st.actor.name = st.customName;
                 WeaponManager.LoadoutSet forced = BuildLoadout(st.ai, st.team);
                 st.actor.SpawnAt(pos, Quaternion.identity, forced);
                 spawned = !st.actor.dead;
@@ -1295,6 +1435,23 @@ namespace RavenBot
                 {
                     st.actor.health = Mathf.Clamp(ratio * newMax, 1f, newMax);
                 }
+            }
+            ApplyBotName(st);
+        }
+
+        void ApplyBotName(BotState st)
+        {
+            if (st == null || st.actor == null) return;
+            string desired = (cfg.NamePrefix ?? "") + (st.baseName ?? "");
+            if (st.appliedName == desired) return;
+            try
+            {
+                st.actor.name = desired;
+                st.appliedName = desired;
+            }
+            catch (Exception e)
+            {
+                LogWarning("set actor name failed: " + e.Message);
             }
         }
 

@@ -27,6 +27,8 @@ namespace RavenBotConfigurator
         public float MoveSpeed = 1f;
         public float Health = 100f;
         public float DamageMult = 1f;
+        public float HealthRegenPerSecond = 0f;
+        public int AmmoRegenPerSecond = 0;
         public bool AlwaysCharge = false;
         public bool IgnoreFOV = false;
         public bool CanSprint = true;
@@ -38,6 +40,7 @@ namespace RavenBotConfigurator
         public string WeaponGear2 = "";
         public string WeaponGear3 = "";
         public string CustomNames = "";
+        public string NamePrefix = "";
         public string SkinName = "";
         public bool ShowOverlay = true;
         public string ToggleKey = "F8";
@@ -51,12 +54,19 @@ namespace RavenBotConfigurator
             string[] lines = File.ReadAllLines(path, Encoding.UTF8);
             for (int i = 0; i < lines.Length; i++)
             {
-                string line = lines[i].Trim();
+                string rawLine = lines[i];
+                string line = rawLine.Trim();
                 if (line.Length == 0 || line[0] == '#' || line[0] == ';' || line[0] == '[') continue;
                 int eq = line.IndexOf('=');
                 if (eq <= 0) continue;
                 string key = line.Substring(0, eq).Trim().ToLowerInvariant();
                 string val = line.Substring(eq + 1).Trim();
+                if (key == "nameprefix")
+                {
+                    // Preserve the literal prefix, including intentional leading/trailing spaces.
+                    int rawEq = rawLine.IndexOf('=');
+                    if (rawEq >= 0) val = rawLine.Substring(rawEq + 1);
+                }
                 switch (key)
                 {
                     case "enabled": c.Enabled = ParseBool(val, c.Enabled); break;
@@ -81,6 +91,8 @@ namespace RavenBotConfigurator
                     case "movespeed": c.MoveSpeed = ParseFloat(val, c.MoveSpeed); break;
                     case "health": c.Health = ParseFloat(val, c.Health); break;
                     case "damagemult": c.DamageMult = ParseFloat(val, c.DamageMult); break;
+                    case "healthregenpersecond": c.HealthRegenPerSecond = ParseFloat(val, c.HealthRegenPerSecond); break;
+                    case "ammoregenpersecond": c.AmmoRegenPerSecond = ParseInt(val, c.AmmoRegenPerSecond); break;
                     case "alwayscharge": c.AlwaysCharge = ParseBool(val, c.AlwaysCharge); break;
                     case "ignorefov": c.IgnoreFOV = ParseBool(val, c.IgnoreFOV); break;
                     case "cansprint": c.CanSprint = ParseBool(val, c.CanSprint); break;
@@ -92,6 +104,7 @@ namespace RavenBotConfigurator
                     case "weapongear2": c.WeaponGear2 = val; break;
                     case "weapongear3": c.WeaponGear3 = val; break;
                     case "customnames": c.CustomNames = val; break;
+                    case "nameprefix": c.NamePrefix = val; break;
                     case "skinname": c.SkinName = val; break;
                     case "showoverlay": c.ShowOverlay = ParseBool(val, c.ShowOverlay); break;
                     case "togglekey": if (val.Length > 0) c.ToggleKey = val; break;
@@ -148,6 +161,8 @@ namespace RavenBotConfigurator
             MoveSpeed = Clamp(FixFloat(MoveSpeed, 1f), 0.2f, 3f);
             Health = Clamp(FixFloat(Health, 100f), 10f, 2000f);
             DamageMult = Clamp(FixFloat(DamageMult, 1f), 0.1f, 5f);
+            HealthRegenPerSecond = Clamp(FixFloat(HealthRegenPerSecond, 0f), 0f, 2000f);
+            AmmoRegenPerSecond = Math.Max(0, Math.Min(9999, AmmoRegenPerSecond));
             WeaponPrimary = NormalizeWeaponValue(WeaponPrimary);
             WeaponSecondary = NormalizeWeaponValue(WeaponSecondary);
             WeaponGear1 = NormalizeWeaponValue(WeaponGear1);
@@ -156,6 +171,9 @@ namespace RavenBotConfigurator
             SkinName = NormalizeSkinName(SkinName);
             if (CustomNames == null) CustomNames = "";
             CustomNames = CustomNames.Replace("\r", " ").Replace("\n", " ").Trim();
+            if (NamePrefix == null) NamePrefix = "";
+            NamePrefix = NamePrefix.Replace("\r", " ").Replace("\n", " ").Replace("\0", "");
+            if (NamePrefix.Length > 64) NamePrefix = NamePrefix.Substring(0, 64);
         }
 
         public string Serialize()
@@ -179,6 +197,8 @@ namespace RavenBotConfigurator
             sb.AppendLine("MoveSpeed=" + MoveSpeed.ToString("0.###", Inv));
             sb.AppendLine("Health=" + Health.ToString("0.###", Inv));
             sb.AppendLine("DamageMult=" + DamageMult.ToString("0.###", Inv));
+            sb.AppendLine("HealthRegenPerSecond=" + HealthRegenPerSecond.ToString("0.###", Inv));
+            sb.AppendLine("AmmoRegenPerSecond=" + AmmoRegenPerSecond.ToString(Inv));
             sb.AppendLine("AlwaysCharge=" + (AlwaysCharge ? "1" : "0"));
             sb.AppendLine("IgnoreFOV=" + (IgnoreFOV ? "1" : "0"));
             sb.AppendLine("CanSprint=" + (CanSprint ? "1" : "0"));
@@ -190,6 +210,7 @@ namespace RavenBotConfigurator
             sb.AppendLine("WeaponGear2=" + (WeaponGear2 ?? ""));
             sb.AppendLine("WeaponGear3=" + (WeaponGear3 ?? ""));
             sb.AppendLine("CustomNames=" + (CustomNames ?? ""));
+            sb.AppendLine("NamePrefix=" + (NamePrefix ?? ""));
             sb.AppendLine("SkinName=" + (SkinName ?? ""));
             sb.AppendLine("ShowOverlay=" + (ShowOverlay ? "1" : "0"));
             sb.AppendLine("ToggleKey=" + (ToggleKey ?? "F8"));

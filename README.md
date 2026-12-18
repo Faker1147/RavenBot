@@ -1,6 +1,6 @@
 # RavenBot — Ravenfield 单人第三方 AI 人机
 
-版本：2.2.0 ｜ 仓库：https://github.com/Faker1147/RavenBot ｜ 许可：MIT
+版本：2.3.0 ｜ 仓库：https://github.com/Faker1147/RavenBot ｜ 许可：MIT
 
 RavenBot 是一个 Ravenfield（战地模拟器）单人模式的 BepInEx 5 插件：
 它会以**真实 AI 士兵**的身份向对局中加入第三方人机，和玩家一样编入小队、
@@ -14,7 +14,7 @@ RavenBot 是一个 Ravenfield（战地模拟器）单人模式的 BepInEx 5 插�
 
 ## 下载与文件
 
-- 在 GitHub Releases 中下载已编译的设置程序（`RavenBot-Setup.exe`，中文界面）与 `RavenBot.dll`（v2.2.0）。
+- 在 GitHub Releases 中下载已编译的设置程序（`RavenBot-Setup.exe`，中文界面）与 `RavenBot.dll`（v2.3.0）。
 - 也可以从源码自行构建（见下文“构建方法”）。
 
 | 文件 | 说明 |
@@ -37,7 +37,7 @@ Ravenfield，也可以手动选择 `ravenfield.exe` 所在目录。
 
 1. 双击 `dist\RavenBot设置程序.exe`。
 2. 确认顶部“游戏目录”正确，状态栏显示 BepInEx 已安装。
-3. 在四个标签页中调整参数（见下文）。
+3. 在五个标签页中调整参数（见下文；新增「名字与恢复」页）。
 4. 点击底部“**保存并安装**”：
    - 写入 `BepInEx\config\RavenBot.ini`；
    - 安装/更新 `BepInEx\plugins\RavenBot\RavenBot.dll`。
@@ -46,7 +46,7 @@ Ravenfield，也可以手动选择 `ravenfield.exe` 所在目录。
 
 游戏运行中修改设置并保存后，插件会在约 0.4 秒内自动热重载，无需重启游戏。
 武器、皮肤和自定义名字在机器人下次生成/复活时生效；难度、反应时间、精度、
-射程、速度、生命值、伤害倍率等会直接热应用到存活机器人。
+射程、速度、生命值、伤害倍率、名字前缀以及每秒生命/备弹恢复设置会直接热应用到存活机器人。
 
 ### 游戏内热键
 
@@ -101,13 +101,27 @@ Ravenfield，也可以手动选择 `ravenfield.exe` 所在目录。
   - 其他：按名称精确匹配武器（可下拉选择或手动输入）。
 - **自定义名字**：多个名字用逗号或分号分隔（中英文标点均可），按顺序循环
   分配给机器人；留空则使用游戏随机名字。
+- 如需给所有机器人统一加前缀，请使用「名字与恢复」页的**名字前缀**设置。
 - **角色皮肤**：`默认（按阵营）` 或从导出列表选择/手动输入皮肤名。
 
 武器与皮肤列表来自插件导出的 `BepInEx\config\RavenBotWeapons.txt`。
 首次运行游戏后自动生成；设置程序会每 2 秒检查一次文件变化并刷新下拉框。
 未找到的武器/皮肤会在 `LogOutput.log` 中给出警告并使用默认值。
 
-### 4. 热键/配置/说明
+### 4. 名字与恢复
+
+- **名字前缀**（`NamePrefix`，0–64 个字符）：原样加在每个 RavenBot 机器人名字的最前面，
+  对「自定义名字」和游戏随机名字都生效；留空则不加前缀。不会自动添加分隔符，
+  例如填写 `[BOT] ` 会显示为 `[BOT] 原名字`。可在游戏运行中热修改并直接应用到存活机器人。
+- **每秒恢复生命值**（`HealthRegenPerSecond`，0–2000，默认 0）：存活的 RavenBot 每秒
+  恢复指定点数的生命值，最高不超过该机器人当前的最大生命值；0 = 关闭。阵亡机器人不会因此复活。
+- **每秒恢复备弹**（`AmmoRegenPerSecond`，0–9999，默认 0）：存活的 RavenBot 每秒为其
+  携带的每把武器补充指定发数的后备弹药（`spareAmmo`），每种武器最多补到其配置的备弹上限；
+  弹匣内当前弹药不会直接增加，无限备弹武器不受影响；0 = 关闭。
+- 两项恢复都只作用于 RavenBot 插件管理的第三方机器人，不修改玩家或游戏原生 AI；
+  恢复在战斗进行中按游戏时间每秒结算一次，暂停或打开游戏菜单时不会累积。
+
+### 5. 热键/配置/说明
 
 - 修改启用/停用热键与配置重载热键；
 - 显示/隐藏游戏内状态条；
@@ -122,7 +136,7 @@ Ravenfield，也可以手动选择 `ravenfield.exe` 所在目录。
 1. 确认已进入单人模式的战斗中（不是主菜单/部署界面），且对局已开始。
 2. 确认游戏目录状态为“RavenBot 插件: 已安装”。
 3. 查看 `Ravenfield\BepInEx\LogOutput.log`，搜索 `RavenBot:`：
-   - 应出现 `RavenBot v2.2.0 loaded`；
+   - 应出现 `RavenBot v2.3.0 loaded`；
    - 应出现 `patches installed: 7/7`；
    - 对局开始后应出现 `match started` 和 `spawned squad`。
 4. 若显示 `patches installed: 6/7` 或更少，请把日志中 `patch failed` 行反馈。
@@ -189,6 +203,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -GameDir "D:\Ste
 ---
 
 ## 更新日志
+
+### v2.3.0
+
+- 新增「名字与恢复」设置页。
+- 新增机器人名字前缀（`NamePrefix`）：对自定义名字和游戏随机名字都生效，保存后热应用到存活机器人。
+- 新增每秒恢复生命值（`HealthRegenPerSecond`）与每秒恢复备弹（`AmmoRegenPerSecond`）设置；
+  仅作用于存活的 RavenBot，分别以最大生命值和各武器备弹上限封顶，0 为关闭。
 
 ### v2.2.0
 

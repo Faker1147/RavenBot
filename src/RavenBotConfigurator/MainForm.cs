@@ -41,7 +41,11 @@ namespace RavenBotConfigurator
         Button btnRefreshWeapons;
         Label lblWeaponStatus;
 
-        // Tab 4: hotkeys / files / help
+        // Tab 4: name prefix & regeneration
+        TextBox txtNamePrefix;
+        NumericUpDown numHealthRegen, numAmmoRegen;
+
+        // Tab 5: hotkeys / files / help
         ComboBox cboToggleKey, cboReloadKey;
         CheckBox chkShowOverlay;
         TextBox txtConfigPath;
@@ -53,7 +57,7 @@ namespace RavenBotConfigurator
 
         Timer weaponTimer;
         DateTime lastWeaponListWrite = DateTime.MinValue;
-        const string Version = "2.2.0";
+        const string Version = "2.3.0";
         bool suppressEvents;
 
         public MainForm()
@@ -196,16 +200,20 @@ namespace RavenBotConfigurator
             tabCombat.UseVisualStyleBackColor = true;
             TabPage tabGear = new TabPage("武器与外观");
             tabGear.UseVisualStyleBackColor = true;
+            TabPage tabRecovery = new TabPage("名字与恢复");
+            tabRecovery.UseVisualStyleBackColor = true;
             TabPage tabMisc = new TabPage("热键/配置/说明");
             tabMisc.UseVisualStyleBackColor = true;
             tabs.TabPages.Add(tabBasic);
             tabs.TabPages.Add(tabCombat);
             tabs.TabPages.Add(tabGear);
+            tabs.TabPages.Add(tabRecovery);
             tabs.TabPages.Add(tabMisc);
 
             BuildBasicTab(tabBasic);
             BuildCombatTab(tabCombat);
             BuildGearTab(tabGear);
+            BuildRecoveryTab(tabRecovery);
             BuildMiscTab(tabMisc);
 
             // ---------------- Bottom bar ----------------
@@ -463,6 +471,47 @@ namespace RavenBotConfigurator
             AddHint(grpLook, "默认使用游戏按阵营的皮肤；皮肤名称来自导出列表，可下拉选择或手动输入。", 104, 111, 648, 18);
         }
 
+        void BuildRecoveryTab(TabPage page)
+        {
+            GroupBox grpName = MakeGroup(page, "机器人名字前缀", 14, 12, 784, 116);
+            AddLabel(grpName, "名字前缀", 16, 32, 80, 22);
+            txtNamePrefix = new TextBox();
+            txtNamePrefix.Location = new Point(104, 28);
+            txtNamePrefix.Size = new Size(648, 23);
+            txtNamePrefix.MaxLength = 64;
+            grpName.Controls.Add(txtNamePrefix);
+            AddHint(grpName, "前缀会原样加在每个 RavenBot 机器人名字前面，例如填「[BOT] 」会显示为「[BOT] 原名字」。\r\n对自定义名字和游戏随机名字都生效；留空则只显示原名字，最多 64 个字符。保存后热应用到存活的机器人。", 104, 56, 648, 44);
+
+            GroupBox grpRegen = MakeGroup(page, "每秒恢复（0 = 关闭）", 14, 140, 784, 164);
+            AddLabel(grpRegen, "每秒恢复生命值", 16, 34, 150, 22);
+            numHealthRegen = MakeNum(grpRegen, 180, 30, 100, 0, 2000, 1, 1);
+            AddLabel(grpRegen, "点/秒", 290, 34, 60, 22);
+            AddHint(grpRegen, "仅对存活的 RavenBot 生效，每秒恢复一次，最高恢复到机器人当前的最大生命值。", 356, 28, 410, 40);
+
+            AddLabel(grpRegen, "每秒恢复备弹", 16, 82, 150, 22);
+            numAmmoRegen = MakeNum(grpRegen, 180, 78, 100, 0, 9999, 0, 1);
+            AddLabel(grpRegen, "发/秒", 290, 82, 60, 22);
+            AddHint(grpRegen, "每秒为机器人携带的所有武器补充后备弹药，弹匣内弹药不变；每种武器最多补到自己的备弹上限，无限备弹的武器不处理。", 356, 70, 410, 56);
+            AddHint(grpRegen, "生命恢复与备弹恢复共用每秒一次的结算；设为 0 即关闭对应恢复。保存后约 0.4 秒热重载，无需重启游戏。", 16, 128, 748, 28);
+
+            Panel tip = new Panel();
+            tip.Location = new Point(14, 314);
+            tip.Size = new Size(784, 76);
+            tip.BackColor = Color.FromArgb(232, 243, 255);
+            tip.BorderStyle = BorderStyle.FixedSingle;
+            page.Controls.Add(tip);
+            Label lblTip = new Label();
+            lblTip.Dock = DockStyle.Fill;
+            lblTip.Padding = new Padding(10, 6, 10, 6);
+            lblTip.TextAlign = ContentAlignment.MiddleLeft;
+            lblTip.BackColor = Color.FromArgb(232, 243, 255);
+            lblTip.ForeColor = Color.FromArgb(25, 75, 130);
+            lblTip.Text = "恢复只作用于 RavenBot 插件管理的第三方机器人，不会修改玩家或游戏原生 AI。\r\n" +
+                "阵亡机器人不会被恢复效果复活；备弹恢复也不会替换或覆盖武器的备弹上限。\r\n" +
+                "游戏中保存设置会自动热重载；名字前缀与恢复数值会直接应用到存活机器人。";
+            tip.Controls.Add(lblTip);
+        }
+
         void BuildMiscTab(TabPage page)
         {
             GroupBox grpKeys = MakeGroup(page, "热键与界面", 14, 12, 300, 152);
@@ -535,9 +584,10 @@ namespace RavenBotConfigurator
                 "2. 调整参数后点击底部「保存并安装」：写入 BepInEx\\config\\RavenBot.ini，并安装/更新 BepInEx\\plugins\\RavenBot\\RavenBot.dll。\r\n" +
                 "3. 启动游戏并进入单人模式（Instant Action / 战役）。进入战斗约 0.75 秒后，第三方 AI 人机会以真实士兵身份编入小队并加入战斗。\r\n" +
                 "4. 保存设置后无需重启游戏：插件约 0.4 秒内自动热重载；游戏内按重载键（默认 F9）可立即重载。\r\n" +
-                "5. 游戏内按开关热键（默认 F8）可随时启用/停用第三方人机，并移除已生成的机器人。\r\n" +
-                "6. 观察者模式（玩家无阵营）下，请在「数量与阵营」选择「仅红方（RAVEN）」「仅蓝方（EAGLE）」或「双方」；「敌人/友军」需要玩家已加入阵营。\r\n\r\n" +
-                "说明：反应时间、精度、爆头率、射程、速度、生命值、伤害倍率等可在游戏运行中调整；武器、皮肤与自定义名字在机器人下次生成或复活时生效。武器/皮肤列表来自插件导出的 RavenBotWeapons.txt，首次运行游戏后生成，也可直接在武器/皮肤框中手动输入名称。";
+                "5. 在「名字与恢复」页可设置机器人名字前缀和每秒自动恢复的生命值、备弹量（0 = 关闭）；保存后同样会热应用到存活的机器人。\r\n" +
+                "6. 游戏内按开关热键（默认 F8）可随时启用/停用第三方人机，并移除已生成的机器人。\r\n" +
+                "7. 观察者模式（玩家无阵营）下，请在「数量与阵营」选择「仅红方（RAVEN）」「仅蓝方（EAGLE）」或「双方」；「敌人/友军」需要玩家已加入阵营。\r\n\r\n" +
+                "说明：反应时间、精度、爆头率、射程、速度、生命值、伤害倍率、名字前缀与每秒恢复量可在游戏运行中调整；武器、皮肤与自定义名字在机器人下次生成或复活时生效。武器/皮肤列表来自插件导出的 RavenBotWeapons.txt，首次运行游戏后生成，也可直接在武器/皮肤框中手动输入名称。";
             grpHelp.Controls.Add(txtHelp);
         }
 
@@ -852,6 +902,9 @@ namespace RavenBotConfigurator
                 cboGear2.Text = WeaponValueToDisplay(c.WeaponGear2);
                 cboGear3.Text = WeaponValueToDisplay(c.WeaponGear3);
                 txtCustomNames.Text = c.CustomNames;
+                txtNamePrefix.Text = c.NamePrefix ?? "";
+                numHealthRegen.Value = ClampNum(numHealthRegen, (decimal)c.HealthRegenPerSecond);
+                numAmmoRegen.Value = ClampNum(numAmmoRegen, c.AmmoRegenPerSecond);
                 cboSkin.Text = SkinValueToDisplay(c.SkinName);
                 chkShowOverlay.Checked = c.ShowOverlay;
                 SelectKey(cboToggleKey, c.ToggleKey);
@@ -894,6 +947,9 @@ namespace RavenBotConfigurator
             c.WeaponGear2 = DisplayToWeaponValue(cboGear2.Text);
             c.WeaponGear3 = DisplayToWeaponValue(cboGear3.Text);
             c.CustomNames = txtCustomNames.Text.Trim();
+            c.NamePrefix = txtNamePrefix.Text;
+            c.HealthRegenPerSecond = (float)numHealthRegen.Value;
+            c.AmmoRegenPerSecond = (int)numAmmoRegen.Value;
             c.SkinName = DisplayToSkinValue(cboSkin.Text);
             c.ShowOverlay = chkShowOverlay.Checked;
             string tk = SelectedKey(cboToggleKey);
