@@ -156,7 +156,7 @@ namespace RavenBot
 
         public void Sanitize()
         {
-            BotCount = Mathf.Clamp(BotCount, 1, 30);
+            BotCount = Mathf.Clamp(BotCount, 1, 200);
             SquadSize = Mathf.Clamp(SquadSize, 1, 6);
             RespawnDelay = Mathf.Clamp(FixFloat(RespawnDelay, 5f), 0f, 60f);
             ReactionMin = Mathf.Clamp(FixFloat(ReactionMin, 0.35f), 0f, 5f);
@@ -285,7 +285,7 @@ namespace RavenBot
     public class RavenBotPlugin : BaseUnityPlugin
     {
         public const string Guid = "com.machenike.ravenbot";
-        public const string Version = "2.1.0";
+        public const string Version = "2.2.0";
         public static RavenBotPlugin Instance;
 
         BotConfig cfg = new BotConfig();

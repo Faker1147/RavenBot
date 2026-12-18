@@ -53,7 +53,7 @@ namespace RavenBotConfigurator
 
         Timer weaponTimer;
         DateTime lastWeaponListWrite = DateTime.MinValue;
-        const string Version = "2.1.0";
+        const string Version = "2.2.0";
         bool suppressEvents;
 
         public MainForm()
@@ -306,8 +306,8 @@ namespace RavenBotConfigurator
             cboSide.SelectedIndex = 0;
             grpBasic.Controls.Add(cboSide);
 
-            AddLabel(grpBasic, "每方生成数量（1-30）", 20, 100, 190, 22);
-            numBotCount = MakeNum(grpBasic, 220, 96, 90, 1, 30, 0, 1);
+            AddLabel(grpBasic, "每方生成数量（1-200）", 20, 100, 190, 22);
+            numBotCount = MakeNum(grpBasic, 220, 96, 90, 1, 200, 0, 1);
             AddLabel(grpBasic, "小队规模（1-6）", 20, 134, 190, 22);
             numSquadSize = MakeNum(grpBasic, 220, 130, 90, 1, 6, 0, 1);
 
@@ -321,7 +321,7 @@ namespace RavenBotConfigurator
             AddHint(grpFlags, "勾选后机器人阵亡不会扣除兵力票；取消勾选则按游戏正常规则扣票。", 36, 54, 328, 34);
             chkShowKillMessage = MakeCheck(grpFlags, "显示击杀提示（ShowKillMessage）", 18, 96, 350);
             AddHint(grpFlags, "是否在击杀信息中显示机器人击杀提示。", 36, 122, 328, 24);
-            AddHint(grpFlags, "关闭自动续命后，阵亡的机器人仍会占用生成名额，不会补充新机器人。\r\n选择「双方」时，每个阵营都会生成所设置数量的机器人。", 18, 162, 350, 72);
+            AddHint(grpFlags, "关闭自动续命后，阵亡的机器人仍会占用生成名额，不会补充新机器人。\r\n选择「双方」时，每个阵营都会生成所设置数量的机器人。\r\n提示：单方最多 200 人；人数越多，对 CPU 和帧率影响越大。", 18, 162, 350, 90);
 
             Panel notice = new Panel();
             notice.Location = new Point(14, 296);

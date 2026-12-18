@@ -131,7 +131,7 @@ namespace RavenBotConfigurator
 
         public void Sanitize()
         {
-            BotCount = Math.Max(1, Math.Min(30, BotCount));
+            BotCount = Math.Max(1, Math.Min(200, BotCount));
             SquadSize = Math.Max(1, Math.Min(6, SquadSize));
             RespawnDelay = Clamp(FixFloat(RespawnDelay, 5f), 0f, 60f);
             ReactionMin = Clamp(FixFloat(ReactionMin, 0.35f), 0f, 5f);

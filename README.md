@@ -1,6 +1,6 @@
 # RavenBot — Ravenfield 单人第三方 AI 人机
 
-版本：2.1.0 ｜ 仓库：https://github.com/Faker1147/RavenBot ｜ 许可：MIT
+版本：2.2.0 ｜ 仓库：https://github.com/Faker1147/RavenBot ｜ 许可：MIT
 
 RavenBot 是一个 Ravenfield（战地模拟器）单人模式的 BepInEx 5 插件：
 它会以**真实 AI 士兵**的身份向对局中加入第三方人机，和玩家一样编入小队、
@@ -14,7 +14,7 @@ RavenBot 是一个 Ravenfield（战地模拟器）单人模式的 BepInEx 5 插�
 
 ## 下载与文件
 
-- 在 GitHub Releases 中下载已编译的设置程序（`RavenBot-Setup.exe`，中文界面）与 `RavenBot.dll`（v2.1.0）。
+- 在 GitHub Releases 中下载已编译的设置程序（`RavenBot-Setup.exe`，中文界面）与 `RavenBot.dll`（v2.2.0）。
 - 也可以从源码自行构建（见下文“构建方法”）。
 
 | 文件 | 说明 |
@@ -73,7 +73,7 @@ Ravenfield，也可以手动选择 `ravenfield.exe` 所在目录。
   - 仅蓝方（EAGLE，队伍 0）：只向蓝方生成。
 - **观察者模式**：玩家无阵营（`PlayerTeam = -1`）时，可选择「仅红方」「仅蓝方」或「双方」；
   「敌人 / 友军」需要玩家已加入阵营，观察者模式下不会生成。
-- **每方生成数量**（1–30）：按每个启用阵营分别计算。
+- **每方生成数量**（1–200）：按每个启用阵营分别计算。人数越多对 CPU 与帧率影响越大，请根据电脑配置调整。
 - **小队规模**（1–6）：每次生成/复活时成批加入小队的机器人数。
 - **阵亡后自动续命**：开启后机器人阵亡会按延迟复活。
 - **复活延迟**（0–60 秒）。
@@ -122,7 +122,7 @@ Ravenfield，也可以手动选择 `ravenfield.exe` 所在目录。
 1. 确认已进入单人模式的战斗中（不是主菜单/部署界面），且对局已开始。
 2. 确认游戏目录状态为“RavenBot 插件: 已安装”。
 3. 查看 `Ravenfield\BepInEx\LogOutput.log`，搜索 `RavenBot:`：
-   - 应出现 `RavenBot v2.1.0 loaded`；
+   - 应出现 `RavenBot v2.2.0 loaded`；
    - 应出现 `patches installed: 7/7`；
    - 对局开始后应出现 `match started` 和 `spawned squad`。
 4. 若显示 `patches installed: 6/7` 或更少，请把日志中 `patch failed` 行反馈。
@@ -189,6 +189,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -GameDir "D:\Ste
 ---
 
 ## 更新日志
+
+### v2.2.0
+
+- 每方可生成人数上限由 30 扩大到 **200**（设置程序、配置文件解析与插件运行时同步放宽）。
+- 设置界面提示高人数可能影响 CPU 与帧率。
 
 ### v2.1.0
 
