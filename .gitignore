@@ -1,0 +1,13 @@
+# Build outputs
+/build/
+/dist/
+
+# Local tooling (IL dumps, screenshots, test scripts)
+/tools/
+
+# Local config / temp files
+*.bak
+*.tmp
+*.user
+*.suo
+.vs/
