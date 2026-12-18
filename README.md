@@ -14,7 +14,7 @@ RavenBot 是一个 Ravenfield（战地模拟器）单人模式的 BepInEx 5 插�
 
 ## 下载与文件
 
-- 在 GitHub Releases 中下载已编译的 `RavenBot设置程序.exe` 与 `RavenBot.dll`（v2.0.0）。
+- 在 GitHub Releases 中下载已编译的设置程序（`RavenBot-Setup.exe`，中文界面）与 `RavenBot.dll`（v2.0.0）。
 - 也可以从源码自行构建（见下文“构建方法”）。
 
 | 文件 | 说明 |
