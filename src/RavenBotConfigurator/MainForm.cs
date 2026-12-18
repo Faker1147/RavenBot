@@ -53,7 +53,7 @@ namespace RavenBotConfigurator
 
         Timer weaponTimer;
         DateTime lastWeaponListWrite = DateTime.MinValue;
-        const string Version = "2.0.0";
+        const string Version = "2.1.0";
         bool suppressEvents;
 
         public MainForm()
@@ -301,6 +301,8 @@ namespace RavenBotConfigurator
             cboSide.Items.Add("敌人（加入敌方阵营）");
             cboSide.Items.Add("友军（与玩家同阵营）");
             cboSide.Items.Add("双方（两边同时加入）");
+            cboSide.Items.Add("仅红方（RAVEN）");
+            cboSide.Items.Add("仅蓝方（EAGLE）");
             cboSide.SelectedIndex = 0;
             grpBasic.Controls.Add(cboSide);
 
@@ -323,7 +325,7 @@ namespace RavenBotConfigurator
 
             Panel notice = new Panel();
             notice.Location = new Point(14, 296);
-            notice.Size = new Size(784, 90);
+            notice.Size = new Size(784, 96);
             notice.BackColor = Color.FromArgb(255, 248, 225);
             notice.BorderStyle = BorderStyle.FixedSingle;
             page.Controls.Add(notice);
@@ -334,7 +336,8 @@ namespace RavenBotConfigurator
             lblNotice.BackColor = Color.FromArgb(255, 248, 225);
             lblNotice.ForeColor = Color.FromArgb(120, 80, 0);
             lblNotice.Text = "【仅限单人模式】本插件仅用于 Ravenfield 单人模式（Instant Action / 战役），请勿用于多人联机或任何线上对局。\r\n" +
-                "第三方人机会作为真实 AI 士兵加入所选阵营并参与小队作战、寻敌、开火、阵亡与复活，不是自瞄、透视或修改弹道。";
+                "第三方人机会作为真实 AI 士兵加入所选阵营并参与小队作战、寻敌、开火、阵亡与复活，不是自瞄、透视或修改弹道。\r\n" +
+                "观察者模式（玩家无阵营）下可选择「仅红方」「仅蓝方」或「双方」；「敌人/友军」需要玩家已加入阵营。";
             notice.Controls.Add(lblNotice);
         }
 
@@ -532,7 +535,8 @@ namespace RavenBotConfigurator
                 "2. 调整参数后点击底部「保存并安装」：写入 BepInEx\\config\\RavenBot.ini，并安装/更新 BepInEx\\plugins\\RavenBot\\RavenBot.dll。\r\n" +
                 "3. 启动游戏并进入单人模式（Instant Action / 战役）。进入战斗约 0.75 秒后，第三方 AI 人机会以真实士兵身份编入小队并加入战斗。\r\n" +
                 "4. 保存设置后无需重启游戏：插件约 0.4 秒内自动热重载；游戏内按重载键（默认 F9）可立即重载。\r\n" +
-                "5. 游戏内按开关热键（默认 F8）可随时启用/停用第三方人机，并移除已生成的机器人。\r\n\r\n" +
+                "5. 游戏内按开关热键（默认 F8）可随时启用/停用第三方人机，并移除已生成的机器人。\r\n" +
+                "6. 观察者模式（玩家无阵营）下，请在「数量与阵营」选择「仅红方（RAVEN）」「仅蓝方（EAGLE）」或「双方」；「敌人/友军」需要玩家已加入阵营。\r\n\r\n" +
                 "说明：反应时间、精度、爆头率、射程、速度、生命值、伤害倍率等可在游戏运行中调整；武器、皮肤与自定义名字在机器人下次生成或复活时生效。武器/皮肤列表来自插件导出的 RavenBotWeapons.txt，首次运行游戏后生成，也可直接在武器/皮肤框中手动输入名称。";
             grpHelp.Controls.Add(txtHelp);
         }

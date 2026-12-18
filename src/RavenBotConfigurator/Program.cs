@@ -159,7 +159,7 @@ namespace RavenBotConfigurator
         public static Version GetEmbeddedVersion()
         {
             try { return Assembly.Load(GetEmbeddedPluginBytes()).GetName().Version; }
-            catch { return new Version(2, 0, 0, 0); }
+            catch { return new Version(2, 1, 0, 0); }
         }
 
         public static string PluginDir(string gameDir) { return Path.Combine(gameDir, @"BepInEx\plugins\RavenBot"); }

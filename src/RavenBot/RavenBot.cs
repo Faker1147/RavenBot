@@ -15,7 +15,9 @@ namespace RavenBot
     {
         Enemy,
         Ally,
-        Both
+        Both,
+        RedOnly,
+        BlueOnly
     }
 
     public enum BotSkill
@@ -88,7 +90,14 @@ namespace RavenBot
             switch (key.ToLowerInvariant())
             {
                 case "enabled": Enabled = ParseBool(val, Enabled); break;
-                case "side": Side = ParseEnum<BotSide>(val, Side); break;
+                case "side":
+                {
+                    string sideVal = val.Trim();
+                    if (sideVal.Equals("red", StringComparison.OrdinalIgnoreCase) || sideVal == "\u7EA2\u65B9" || sideVal == "\u4EC5\u7EA2\u65B9") sideVal = "RedOnly";
+                    else if (sideVal.Equals("blue", StringComparison.OrdinalIgnoreCase) || sideVal == "\u84DD\u65B9" || sideVal == "\u4EC5\u84DD\u65B9") sideVal = "BlueOnly";
+                    Side = ParseEnum<BotSide>(sideVal, Side);
+                    break;
+                }
                 case "botcount": BotCount = ParseInt(val, BotCount); break;
                 case "squadsize": SquadSize = ParseInt(val, SquadSize); break;
                 case "respawn": Respawn = ParseBool(val, Respawn); break;
@@ -276,7 +285,7 @@ namespace RavenBot
     public class RavenBotPlugin : BaseUnityPlugin
     {
         public const string Guid = "com.machenike.ravenbot";
-        public const string Version = "2.0.0";
+        public const string Version = "2.1.0";
         public static RavenBotPlugin Instance;
 
         BotConfig cfg = new BotConfig();
@@ -721,7 +730,10 @@ namespace RavenBot
                 return;
             }
             if (GameManager.gameOver) return;
-            if (matchPlayerTeam != 0 && matchPlayerTeam != 1) return;
+            bool spectating = false;
+            try { spectating = GameManager.IsSpectating(); } catch { }
+            bool playerRelative = cfg.Side == BotSide.Enemy || cfg.Side == BotSide.Ally;
+            if (playerRelative && (matchPlayerTeam != 0 && matchPlayerTeam != 1)) return;
             if (Time.timeScale < 0.01f) return;
             if (GameManager.gameplayIsFrozen) return;
             try
@@ -729,7 +741,10 @@ namespace RavenBot
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) return;
             }
             catch { }
-            if (ActorManager.instance.player == null || LocalPlayer.actor == null) return;
+            if (ActorManager.instance.player == null || LocalPlayer.actor == null)
+            {
+                if (!spectating) return;
+            }
 
             if (liveSince < 0f)
             {
@@ -794,7 +809,25 @@ namespace RavenBot
         List<int> GetActiveTeams()
         {
             List<int> teams = new List<int>();
-            if (matchPlayerTeam != 0 && matchPlayerTeam != 1) return teams;
+            if (cfg.Side == BotSide.RedOnly)
+            {
+                teams.Add(1);
+                return teams;
+            }
+            if (cfg.Side == BotSide.BlueOnly)
+            {
+                teams.Add(0);
+                return teams;
+            }
+            if (matchPlayerTeam != 0 && matchPlayerTeam != 1)
+            {
+                if (cfg.Side == BotSide.Both)
+                {
+                    teams.Add(0);
+                    teams.Add(1);
+                }
+                return teams;
+            }
             int enemy = 1 - matchPlayerTeam;
             if (cfg.Side == BotSide.Enemy)
             {

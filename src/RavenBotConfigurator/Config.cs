@@ -6,7 +6,7 @@ using System.Text;
 
 namespace RavenBotConfigurator
 {
-    public enum BotSide { Enemy, Ally, Both }
+    public enum BotSide { Enemy, Ally, Both, RedOnly, BlueOnly }
     public enum BotSkill { Beginner, Normal, Veteran, Elite }
 
     /// <summary>Mirror of the plugin's BotConfig (same file format / keys). Values for accuracy and headshot rate are 0..1 here.</summary>
@@ -60,7 +60,14 @@ namespace RavenBotConfigurator
                 switch (key)
                 {
                     case "enabled": c.Enabled = ParseBool(val, c.Enabled); break;
-                    case "side": c.Side = ParseEnum<BotSide>(val, c.Side); break;
+                    case "side":
+                    {
+                        string sideVal = val.Trim();
+                        if (sideVal.Equals("red", StringComparison.OrdinalIgnoreCase) || sideVal == "\u7EA2\u65B9" || sideVal == "\u4EC5\u7EA2\u65B9") sideVal = "RedOnly";
+                        else if (sideVal.Equals("blue", StringComparison.OrdinalIgnoreCase) || sideVal == "\u84DD\u65B9" || sideVal == "\u4EC5\u84DD\u65B9") sideVal = "BlueOnly";
+                        c.Side = ParseEnum<BotSide>(sideVal, c.Side);
+                        break;
+                    }
                     case "botcount": c.BotCount = ParseInt(val, c.BotCount); break;
                     case "squadsize": c.SquadSize = ParseInt(val, c.SquadSize); break;
                     case "respawn": c.Respawn = ParseBool(val, c.Respawn); break;
