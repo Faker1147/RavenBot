@@ -101,7 +101,8 @@ $exeRefs = @(
   "/r:System.dll",
   "/r:System.Core.dll",
   "/r:System.Windows.Forms.dll",
-  "/r:System.Drawing.dll"
+  "/r:System.Drawing.dll",
+  "/r:System.Numerics.dll"
 )
 & $Csc /nologo /target:winexe /optimize+ /codepage:65001 `
   /out:"$TempExe" $exeRefs `

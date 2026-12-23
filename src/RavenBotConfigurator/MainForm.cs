@@ -1,7 +1,9 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
+using BigInteger = System.Numerics.BigInteger;
 using System.Text;
 using System.Windows.Forms;
 
@@ -41,8 +43,9 @@ namespace RavenBotConfigurator
         Button btnRefreshWeapons;
         Label lblWeaponStatus;
 
-        // Tab 4: name prefix, regeneration & player movement speed
+        // Tab 4: name prefix, regeneration, player health & movement speed
         TextBox txtNamePrefix;
+        TextBox txtPlayerHealth;
         NumericUpDown numHealthRegen, numAmmoRegen, numPlayerHealthRegen, numPlayerAmmoRegen, numPlayerMoveSpeed;
 
         // Tab 5: hotkeys / files / help
@@ -57,7 +60,7 @@ namespace RavenBotConfigurator
 
         Timer weaponTimer;
         DateTime lastWeaponListWrite = DateTime.MinValue;
-        const string Version = "2.4.0";
+        const string Version = "2.5.0";
         bool suppressEvents;
 
         public MainForm()
@@ -503,22 +506,21 @@ namespace RavenBotConfigurator
             AddLabel(grpPlayerRegen, "倍", 236, 114, 50, 22);
             AddHint(grpPlayerRegen, "仅对本地玩家生效，不影响队友、敌人或原生 AI。\r\n生命/备弹每秒恢复，阵亡时不恢复；备弹逐武器封顶。\r\n移动速度倍率 1 = 原版速度，范围 0.2–3.0。", 14, 142, 354, 48);
 
-            Panel tip = new Panel();
-            tip.Location = new Point(14, 324);
-            tip.Size = new Size(784, 66);
-            tip.BackColor = Color.FromArgb(232, 243, 255);
-            tip.BorderStyle = BorderStyle.FixedSingle;
-            page.Controls.Add(tip);
-            Label lblTip = new Label();
-            lblTip.Dock = DockStyle.Fill;
-            lblTip.Padding = new Padding(10, 6, 10, 6);
-            lblTip.TextAlign = ContentAlignment.MiddleLeft;
-            lblTip.BackColor = Color.FromArgb(232, 243, 255);
-            lblTip.ForeColor = Color.FromArgb(25, 75, 130);
-            lblTip.Text = "所有恢复共用每秒一次的结算；仅限单人模式，游戏暂停或打开菜单时不会累计。\r\n" +
-                "玩家恢复与移动速度只作用于本地玩家本人；RavenBot 恢复只作用于插件管理的第三方机器人。\r\n" +
-                "阵亡单位不会因恢复效果复活；恢复设为 0 关闭，移动速度 1 为原版，保存后约 0.4 秒自动热重载。";
-            tip.Controls.Add(lblTip);
+            string healthLimit = BotConfig.PlayerHealthMax.ToString(CultureInfo.InvariantCulture);
+            GroupBox grpPlayerHealth = MakeGroup(page, "玩家生命值（上限 " + healthLimit + "）", 14, 324, 784, 66);
+            AddLabel(grpPlayerHealth, "玩家生命值", 14, 26, 104, 22);
+            txtPlayerHealth = new TextBox();
+            txtPlayerHealth.Location = new Point(122, 22);
+            txtPlayerHealth.Size = new Size(632, 23);
+            txtPlayerHealth.MaxLength = 90;
+            txtPlayerHealth.Text = "100";
+            txtPlayerHealth.KeyPress += delegate(object sender, KeyPressEventArgs e)
+            {
+                if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar)) e.Handled = true;
+            };
+            grpPlayerHealth.Controls.Add(txtPlayerHealth);
+            AddLabel(grpPlayerHealth, "点", 760, 26, 20, 22);
+            AddHint(grpPlayerHealth, "默认 100 = 原版基准（保留技能增益），可填 1–90 位整数；受 float 限制实际最高约 3.4×10^38。", 14, 48, 756, 18);
         }
 
         void BuildMiscTab(TabPage page)
@@ -593,10 +595,10 @@ namespace RavenBotConfigurator
                 "2. 调整参数后点击底部「保存并安装」：写入 BepInEx\\config\\RavenBot.ini，并安装/更新 BepInEx\\plugins\\RavenBot\\RavenBot.dll。\r\n" +
                 "3. 启动游戏并进入单人模式（Instant Action / 战役）。进入战斗约 0.75 秒后，第三方 AI 人机会以真实士兵身份编入小队并加入战斗。\r\n" +
                 "4. 保存设置后无需重启游戏：插件约 0.4 秒内自动热重载；游戏内按重载键（默认 F9）可立即重载。\r\n" +
-                "5. 在「名字与恢复」页可设置机器人名字前缀，以及 RavenBot 和玩家各自的每秒恢复生命值、备弹量与玩家移动速度倍率（恢复 0 = 关闭，速度 1 = 原版）；保存后同样会热应用。\r\n" +
-                "6. 游戏内按开关热键（默认 F8）可随时启用/停用 RavenBot（含人机、玩家恢复与玩家移速），并移除已生成的机器人。\r\n" +
+                "5. 在「名字与恢复」页可设置机器人名字前缀、RavenBot 和玩家各自的每秒恢复生命值、备弹量、玩家移动速度倍率与玩家生命值（恢复 0 = 关闭，速度 1 = 原版，玩家生命 100 = 原版基准）；保存后同样会热应用。\r\n" +
+                "6. 游戏内按开关热键（默认 F8）可随时启用/停用 RavenBot（含人机、玩家生命值、玩家恢复与玩家移速），并移除已生成的机器人。\r\n" +
                 "7. 观察者模式（玩家无阵营）下，请在「数量与阵营」选择「仅红方（RAVEN）」「仅蓝方（EAGLE）」或「双方」；「敌人/友军」需要玩家已加入阵营。\r\n\r\n" +
-                "说明：反应时间、精度、爆头率、射程、速度、生命值、伤害倍率、名字前缀，以及 RavenBot 和玩家的每秒恢复量、玩家移动速度倍率可在游戏运行中调整；武器、皮肤与自定义名字在机器人下次生成或复活时生效。武器/皮肤列表来自插件导出的 RavenBotWeapons.txt，首次运行游戏后生成，也可直接在武器/皮肤框中手动输入名称。";
+                "说明：反应时间、精度、爆头率、射程、速度、生命值、伤害倍率、名字前缀，以及 RavenBot 和玩家的每秒恢复量、玩家移动速度倍率、玩家生命值可在游戏运行中调整；武器、皮肤与自定义名字在机器人下次生成或复活时生效。武器/皮肤列表来自插件导出的 RavenBotWeapons.txt，首次运行游戏后生成，也可直接在武器/皮肤框中手动输入名称。";
             grpHelp.Controls.Add(txtHelp);
         }
 
@@ -917,6 +919,7 @@ namespace RavenBotConfigurator
                 numPlayerHealthRegen.Value = ClampNum(numPlayerHealthRegen, (decimal)c.PlayerHealthRegenPerSecond);
                 numPlayerAmmoRegen.Value = ClampNum(numPlayerAmmoRegen, c.PlayerAmmoRegenPerSecond);
                 numPlayerMoveSpeed.Value = ClampNum(numPlayerMoveSpeed, (decimal)c.PlayerMoveSpeed);
+                txtPlayerHealth.Text = c.PlayerHealth.ToString(CultureInfo.InvariantCulture);
                 cboSkin.Text = SkinValueToDisplay(c.SkinName);
                 chkShowOverlay.Checked = c.ShowOverlay;
                 SelectKey(cboToggleKey, c.ToggleKey);
@@ -965,6 +968,9 @@ namespace RavenBotConfigurator
             c.PlayerHealthRegenPerSecond = (float)numPlayerHealthRegen.Value;
             c.PlayerAmmoRegenPerSecond = (int)numPlayerAmmoRegen.Value;
             c.PlayerMoveSpeed = (float)numPlayerMoveSpeed.Value;
+            BigInteger playerHealth;
+            if (!BotConfig.TryParsePlayerHealth(txtPlayerHealth.Text, out playerHealth)) playerHealth = new BigInteger(100);
+            c.PlayerHealth = playerHealth;
             c.SkinName = DisplayToSkinValue(cboSkin.Text);
             c.ShowOverlay = chkShowOverlay.Checked;
             string tk = SelectedKey(cboToggleKey);
@@ -1035,6 +1041,19 @@ namespace RavenBotConfigurator
             if (!PluginInstaller.HasBepInEx(dir))
             {
                 ShowError("游戏目录中未找到 BepInEx。\r\n请先安装 BepInEx 5（或使用包含 BepInEx 的整合包），再保存设置。");
+                return;
+            }
+            BigInteger enteredPlayerHealth;
+            if (!BotConfig.TryParsePlayerHealth(txtPlayerHealth.Text, out enteredPlayerHealth))
+            {
+                ShowError("玩家生命值必须是大于等于 1 的整数（最多 90 位）。");
+                txtPlayerHealth.Focus();
+                return;
+            }
+            if (enteredPlayerHealth > BotConfig.PlayerHealthMax)
+            {
+                ShowError("玩家生命值不能超过上限：\r\n" + BotConfig.PlayerHealthMax.ToString(CultureInfo.InvariantCulture));
+                txtPlayerHealth.Focus();
                 return;
             }
             try

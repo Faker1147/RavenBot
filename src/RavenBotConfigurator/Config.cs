@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using BigInteger = System.Numerics.BigInteger;
 using System.Text;
 
 namespace RavenBotConfigurator
@@ -32,6 +33,7 @@ namespace RavenBotConfigurator
         public float PlayerHealthRegenPerSecond = 0f;
         public int PlayerAmmoRegenPerSecond = 0;
         public float PlayerMoveSpeed = 1f;
+        public BigInteger PlayerHealth = new BigInteger(100);
         public bool AlwaysCharge = false;
         public bool IgnoreFOV = false;
         public bool CanSprint = true;
@@ -50,6 +52,7 @@ namespace RavenBotConfigurator
         public string ReloadKey = "F9";
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+        public static readonly BigInteger PlayerHealthMax = BigInteger.Parse(new string('9', 90), Inv);
 
         public static BotConfig Load(string path)
         {
@@ -99,6 +102,7 @@ namespace RavenBotConfigurator
                     case "playerhealthregenpersecond": c.PlayerHealthRegenPerSecond = ParseFloat(val, c.PlayerHealthRegenPerSecond); break;
                     case "playerammoregenpersecond": c.PlayerAmmoRegenPerSecond = ParseInt(val, c.PlayerAmmoRegenPerSecond); break;
                     case "playermovespeed": c.PlayerMoveSpeed = ParseFloat(val, c.PlayerMoveSpeed); break;
+                    case "playerhealth": c.PlayerHealth = ParseBigInteger(val, c.PlayerHealth); break;
                     case "alwayscharge": c.AlwaysCharge = ParseBool(val, c.AlwaysCharge); break;
                     case "ignorefov": c.IgnoreFOV = ParseBool(val, c.IgnoreFOV); break;
                     case "cansprint": c.CanSprint = ParseBool(val, c.CanSprint); break;
@@ -172,6 +176,8 @@ namespace RavenBotConfigurator
             PlayerHealthRegenPerSecond = Clamp(FixFloat(PlayerHealthRegenPerSecond, 0f), 0f, 2000f);
             PlayerAmmoRegenPerSecond = Math.Max(0, Math.Min(9999, PlayerAmmoRegenPerSecond));
             PlayerMoveSpeed = Clamp(FixFloat(PlayerMoveSpeed, 1f), 0.2f, 3f);
+            if (PlayerHealth < BigInteger.One) PlayerHealth = BigInteger.One;
+            if (PlayerHealth > PlayerHealthMax) PlayerHealth = PlayerHealthMax;
             WeaponPrimary = NormalizeWeaponValue(WeaponPrimary);
             WeaponSecondary = NormalizeWeaponValue(WeaponSecondary);
             WeaponGear1 = NormalizeWeaponValue(WeaponGear1);
@@ -211,6 +217,7 @@ namespace RavenBotConfigurator
             sb.AppendLine("PlayerHealthRegenPerSecond=" + PlayerHealthRegenPerSecond.ToString("0.###", Inv));
             sb.AppendLine("PlayerAmmoRegenPerSecond=" + PlayerAmmoRegenPerSecond.ToString(Inv));
             sb.AppendLine("PlayerMoveSpeed=" + PlayerMoveSpeed.ToString("0.###", Inv));
+            sb.AppendLine("PlayerHealth=" + PlayerHealth.ToString(Inv));
             sb.AppendLine("AlwaysCharge=" + (AlwaysCharge ? "1" : "0"));
             sb.AppendLine("IgnoreFOV=" + (IgnoreFOV ? "1" : "0"));
             sb.AppendLine("CanSprint=" + (CanSprint ? "1" : "0"));
@@ -238,6 +245,20 @@ namespace RavenBotConfigurator
         }
         static float ParseFloat(string s, float fallback) { float v; return float.TryParse(s, NumberStyles.Float, Inv, out v) ? v : fallback; }
         static int ParseInt(string s, int fallback) { int v; return int.TryParse(s, NumberStyles.Integer, Inv, out v) ? v : fallback; }
+        static BigInteger ParseBigInteger(string s, BigInteger fallback)
+        {
+            BigInteger v;
+            return BigInteger.TryParse(s.Trim(), NumberStyles.Integer, Inv, out v) ? v : fallback;
+        }
+
+        public static bool TryParsePlayerHealth(string s, out BigInteger value)
+        {
+            value = BigInteger.Zero;
+            if (string.IsNullOrEmpty(s)) return false;
+            if (!BigInteger.TryParse(s.Trim(), NumberStyles.Integer, Inv, out value)) return false;
+            return value >= BigInteger.One;
+        }
+
         static T ParseEnum<T>(string s, T fallback) where T : struct
         {
             try { if (Enum.IsDefined(typeof(T), s)) return (T)Enum.Parse(typeof(T), s, true); } catch { }

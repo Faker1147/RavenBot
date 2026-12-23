@@ -54,6 +54,7 @@ namespace RavenBot
         public float PlayerHealthRegenPerSecond = 0f;
         public int PlayerAmmoRegenPerSecond = 0;
         public float PlayerMoveSpeed = 1f;
+        public string PlayerHealth = "100";
         public bool AlwaysCharge = false;
         public bool IgnoreFOV = false;
         public bool CanSprint = true;
@@ -72,6 +73,8 @@ namespace RavenBot
         public KeyCode ReloadKey = KeyCode.F9;
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+        public const int PlayerHealthMaxDigits = 90;
+        public static readonly string PlayerHealthMax = new string('9', PlayerHealthMaxDigits);
 
         public static BotConfig Load(string path)
         {
@@ -129,6 +132,7 @@ namespace RavenBot
                 case "playerhealthregenpersecond": PlayerHealthRegenPerSecond = ParseFloat(val, PlayerHealthRegenPerSecond); break;
                 case "playerammoregenpersecond": PlayerAmmoRegenPerSecond = ParseInt(val, PlayerAmmoRegenPerSecond); break;
                 case "playermovespeed": PlayerMoveSpeed = ParseFloat(val, PlayerMoveSpeed); break;
+                case "playerhealth": PlayerHealth = NormalizePlayerHealth(val, PlayerHealth); break;
                 case "alwayscharge": AlwaysCharge = ParseBool(val, AlwaysCharge); break;
                 case "ignorefov": IgnoreFOV = ParseBool(val, IgnoreFOV); break;
                 case "cansprint": CanSprint = ParseBool(val, CanSprint); break;
@@ -197,6 +201,7 @@ namespace RavenBot
             PlayerHealthRegenPerSecond = Mathf.Clamp(FixFloat(PlayerHealthRegenPerSecond, 0f), 0f, 2000f);
             PlayerAmmoRegenPerSecond = Mathf.Clamp(PlayerAmmoRegenPerSecond, 0, 9999);
             PlayerMoveSpeed = Mathf.Clamp(FixFloat(PlayerMoveSpeed, 1f), 0.2f, 3.0f);
+            PlayerHealth = NormalizePlayerHealth(PlayerHealth, "100");
             WeaponPrimary = NormalizeWeaponValue(WeaponPrimary);
             WeaponSecondary = NormalizeWeaponValue(WeaponSecondary);
             WeaponGear1 = NormalizeWeaponValue(WeaponGear1);
@@ -234,6 +239,7 @@ namespace RavenBot
             sb.AppendLine("PlayerHealthRegenPerSecond=" + c.PlayerHealthRegenPerSecond.ToString("0.###", Inv));
             sb.AppendLine("PlayerAmmoRegenPerSecond=" + c.PlayerAmmoRegenPerSecond.ToString(Inv));
             sb.AppendLine("PlayerMoveSpeed=" + c.PlayerMoveSpeed.ToString("0.###", Inv));
+            sb.AppendLine("PlayerHealth=" + (c.PlayerHealth ?? "100"));
             sb.AppendLine("AlwaysCharge=" + (c.AlwaysCharge ? "1" : "0"));
             sb.AppendLine("IgnoreFOV=" + (c.IgnoreFOV ? "1" : "0"));
             sb.AppendLine("CanSprint=" + (c.CanSprint ? "1" : "0"));
@@ -272,6 +278,30 @@ namespace RavenBot
             int v;
             if (int.TryParse(s, NumberStyles.Integer, Inv, out v)) return v;
             return fallback;
+        }
+
+        static string NormalizePlayerHealth(string s, string fallback)
+        {
+            if (s == null) return fallback;
+            s = s.Trim();
+            if (s.Length == 0) return fallback;
+            int start = 0;
+            if (s[0] == '-') return "1";
+            if (s[0] == '+')
+            {
+                start = 1;
+                if (s.Length == 1) return fallback;
+            }
+            for (int i = start; i < s.Length; i++)
+            {
+                if (s[i] < '0' || s[i] > '9') return fallback;
+            }
+            int first = start;
+            while (first < s.Length - 1 && s[first] == '0') first++;
+            string digits = s.Substring(first);
+            if (digits.Length == 1 && digits[0] == '0') return "1";
+            if (digits.Length > PlayerHealthMaxDigits) return PlayerHealthMax;
+            return digits;
         }
 
         static T ParseEnum<T>(string s, T fallback) where T : struct
@@ -318,7 +348,7 @@ namespace RavenBot
     public class RavenBotPlugin : BaseUnityPlugin
     {
         public const string Guid = "com.machenike.ravenbot";
-        public const string Version = "2.4.0";
+        public const string Version = "2.5.0";
         public static RavenBotPlugin Instance;
 
         BotConfig cfg = new BotConfig();
@@ -345,6 +375,10 @@ namespace RavenBot
         float playerSpeedBase = 1f;
         float playerSpeedOutput = 1f;
         bool playerSpeedTracked;
+        Actor playerHealthActor;
+        float playerHealthBase = 100f;
+        float playerHealthOutput = 100f;
+        bool playerHealthTracked;
         int nextSeed;
         int nameCursor;
         List<string> namePool = new List<string>();
@@ -462,6 +496,7 @@ namespace RavenBot
         void OnDestroy()
         {
             RestorePlayerMoveSpeed();
+            RestorePlayerHealth();
             Instance = null;
             if (harmony != null)
             {
@@ -510,6 +545,7 @@ namespace RavenBot
                 {
                     liveSince = -1f;
                     RestorePlayerMoveSpeed();
+                    RestorePlayerHealth();
                     if (tracking && bots.Count > 0) DespawnAllBots();
                 }
             }
@@ -558,6 +594,7 @@ namespace RavenBot
             {
                 liveSince = -1f;
                 RestorePlayerMoveSpeed();
+                RestorePlayerHealth();
             }
             warnedWeapons.Clear();
             warnedSkins.Clear();
@@ -776,6 +813,7 @@ namespace RavenBot
                 liveSince = -1f;
                 regenTimer = 0f;
                 RestorePlayerMoveSpeed();
+                RestorePlayerHealth();
                 if (bots.Count > 0) DespawnAllBots();
                 return;
             }
@@ -808,6 +846,7 @@ namespace RavenBot
             List<int> activeTeams = GetActiveTeams();
             TrimBots(activeTeams);
             UpdateRespawnSchedules(now);
+            ApplyPlayerHealth();
             TickRegen(Time.deltaTime);
             ApplyPlayerMoveSpeed();
 
@@ -1069,6 +1108,100 @@ namespace RavenBot
                     LogWarning("player regen error: " + e.Message);
                 }
             }
+        }
+
+        float GetPlayerHealthTarget(float nativeMax)
+        {
+            double configured;
+            if (!double.TryParse(cfg.PlayerHealth, NumberStyles.Float, CultureInfo.InvariantCulture, out configured) ||
+                double.IsNaN(configured) || double.IsInfinity(configured))
+            {
+                configured = 100.0;
+            }
+            if (configured < 1.0) configured = 1.0;
+            double factor = configured / 100.0;
+            double target = (double)nativeMax * factor;
+            if (double.IsNaN(target) || target <= 1.0) return 1f;
+            if (target >= (double)float.MaxValue) return float.MaxValue;
+            return (float)target;
+        }
+
+        void ApplyPlayerHealth()
+        {
+            if (cfg == null) return;
+            Actor player = GetPlayerActor();
+            if (player == null || player.dead) return;
+            try
+            {
+                if (playerHealthTracked && !ReferenceEquals(player, playerHealthActor))
+                {
+                    playerHealthTracked = false;
+                    playerHealthActor = null;
+                }
+                if (!playerHealthTracked)
+                {
+                    playerHealthActor = player;
+                    playerHealthBase = player.maxHealth;
+                    playerHealthOutput = playerHealthBase;
+                    playerHealthTracked = true;
+                }
+                float current = player.maxHealth;
+                if (Mathf.Abs(current - playerHealthOutput) > 0.001f)
+                {
+                    // Another game system changed the native max health; treat it as the new base.
+                    playerHealthBase = current;
+                }
+                float desired = GetPlayerHealthTarget(playerHealthBase);
+                if (Mathf.Abs(current - desired) > 0.001f)
+                {
+                    float ratio = current > 0.001f ? player.health / current : 1f;
+                    if (ratio < 0f) ratio = 0f;
+                    player.maxHealth = desired;
+                    if (!player.dead)
+                    {
+                        float nextHealth = ratio * desired;
+                        if (float.IsNaN(nextHealth) || nextHealth < 1f) nextHealth = 1f;
+                        if (nextHealth > desired) nextHealth = desired;
+                        player.health = nextHealth;
+                    }
+                }
+                playerHealthOutput = desired;
+            }
+            catch (Exception e)
+            {
+                if (Time.unscaledTime >= nextRegenErrorLog)
+                {
+                    nextRegenErrorLog = Time.unscaledTime + 5f;
+                    LogWarning("player health error: " + e.Message);
+                }
+            }
+        }
+
+        void RestorePlayerHealth()
+        {
+            if (!playerHealthTracked) return;
+            Actor player = playerHealthActor;
+            playerHealthActor = null;
+            playerHealthTracked = false;
+            if (player == null) return;
+            try
+            {
+                float current = player.maxHealth;
+                if (Mathf.Abs(current - playerHealthOutput) <= 0.001f)
+                {
+                    float nativeMax = playerHealthBase > 0.001f ? playerHealthBase : 100f;
+                    float ratio = current > 0.001f ? player.health / current : 1f;
+                    player.maxHealth = nativeMax;
+                    if (!player.dead)
+                    {
+                        float nextHealth = ratio * nativeMax;
+                        if (float.IsNaN(nextHealth) || nextHealth < 1f) nextHealth = 1f;
+                        if (nextHealth > nativeMax) nextHealth = nativeMax;
+                        player.health = nextHealth;
+                    }
+                }
+            }
+            catch { }
         }
 
         void ApplyPlayerMoveSpeed()
