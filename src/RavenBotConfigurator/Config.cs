@@ -29,6 +29,9 @@ namespace RavenBotConfigurator
         public float DamageMult = 1f;
         public float HealthRegenPerSecond = 0f;
         public int AmmoRegenPerSecond = 0;
+        public float PlayerHealthRegenPerSecond = 0f;
+        public int PlayerAmmoRegenPerSecond = 0;
+        public float PlayerMoveSpeed = 1f;
         public bool AlwaysCharge = false;
         public bool IgnoreFOV = false;
         public bool CanSprint = true;
@@ -93,6 +96,9 @@ namespace RavenBotConfigurator
                     case "damagemult": c.DamageMult = ParseFloat(val, c.DamageMult); break;
                     case "healthregenpersecond": c.HealthRegenPerSecond = ParseFloat(val, c.HealthRegenPerSecond); break;
                     case "ammoregenpersecond": c.AmmoRegenPerSecond = ParseInt(val, c.AmmoRegenPerSecond); break;
+                    case "playerhealthregenpersecond": c.PlayerHealthRegenPerSecond = ParseFloat(val, c.PlayerHealthRegenPerSecond); break;
+                    case "playerammoregenpersecond": c.PlayerAmmoRegenPerSecond = ParseInt(val, c.PlayerAmmoRegenPerSecond); break;
+                    case "playermovespeed": c.PlayerMoveSpeed = ParseFloat(val, c.PlayerMoveSpeed); break;
                     case "alwayscharge": c.AlwaysCharge = ParseBool(val, c.AlwaysCharge); break;
                     case "ignorefov": c.IgnoreFOV = ParseBool(val, c.IgnoreFOV); break;
                     case "cansprint": c.CanSprint = ParseBool(val, c.CanSprint); break;
@@ -163,6 +169,9 @@ namespace RavenBotConfigurator
             DamageMult = Clamp(FixFloat(DamageMult, 1f), 0.1f, 5f);
             HealthRegenPerSecond = Clamp(FixFloat(HealthRegenPerSecond, 0f), 0f, 2000f);
             AmmoRegenPerSecond = Math.Max(0, Math.Min(9999, AmmoRegenPerSecond));
+            PlayerHealthRegenPerSecond = Clamp(FixFloat(PlayerHealthRegenPerSecond, 0f), 0f, 2000f);
+            PlayerAmmoRegenPerSecond = Math.Max(0, Math.Min(9999, PlayerAmmoRegenPerSecond));
+            PlayerMoveSpeed = Clamp(FixFloat(PlayerMoveSpeed, 1f), 0.2f, 3f);
             WeaponPrimary = NormalizeWeaponValue(WeaponPrimary);
             WeaponSecondary = NormalizeWeaponValue(WeaponSecondary);
             WeaponGear1 = NormalizeWeaponValue(WeaponGear1);
@@ -199,6 +208,9 @@ namespace RavenBotConfigurator
             sb.AppendLine("DamageMult=" + DamageMult.ToString("0.###", Inv));
             sb.AppendLine("HealthRegenPerSecond=" + HealthRegenPerSecond.ToString("0.###", Inv));
             sb.AppendLine("AmmoRegenPerSecond=" + AmmoRegenPerSecond.ToString(Inv));
+            sb.AppendLine("PlayerHealthRegenPerSecond=" + PlayerHealthRegenPerSecond.ToString("0.###", Inv));
+            sb.AppendLine("PlayerAmmoRegenPerSecond=" + PlayerAmmoRegenPerSecond.ToString(Inv));
+            sb.AppendLine("PlayerMoveSpeed=" + PlayerMoveSpeed.ToString("0.###", Inv));
             sb.AppendLine("AlwaysCharge=" + (AlwaysCharge ? "1" : "0"));
             sb.AppendLine("IgnoreFOV=" + (IgnoreFOV ? "1" : "0"));
             sb.AppendLine("CanSprint=" + (CanSprint ? "1" : "0"));

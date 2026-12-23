@@ -51,6 +51,9 @@ namespace RavenBot
         public float DamageMult = 1f;
         public float HealthRegenPerSecond = 0f;
         public int AmmoRegenPerSecond = 0;
+        public float PlayerHealthRegenPerSecond = 0f;
+        public int PlayerAmmoRegenPerSecond = 0;
+        public float PlayerMoveSpeed = 1f;
         public bool AlwaysCharge = false;
         public bool IgnoreFOV = false;
         public bool CanSprint = true;
@@ -123,6 +126,9 @@ namespace RavenBot
                 case "damagemult": DamageMult = ParseFloat(val, DamageMult); break;
                 case "healthregenpersecond": HealthRegenPerSecond = ParseFloat(val, HealthRegenPerSecond); break;
                 case "ammoregenpersecond": AmmoRegenPerSecond = ParseInt(val, AmmoRegenPerSecond); break;
+                case "playerhealthregenpersecond": PlayerHealthRegenPerSecond = ParseFloat(val, PlayerHealthRegenPerSecond); break;
+                case "playerammoregenpersecond": PlayerAmmoRegenPerSecond = ParseInt(val, PlayerAmmoRegenPerSecond); break;
+                case "playermovespeed": PlayerMoveSpeed = ParseFloat(val, PlayerMoveSpeed); break;
                 case "alwayscharge": AlwaysCharge = ParseBool(val, AlwaysCharge); break;
                 case "ignorefov": IgnoreFOV = ParseBool(val, IgnoreFOV); break;
                 case "cansprint": CanSprint = ParseBool(val, CanSprint); break;
@@ -188,6 +194,9 @@ namespace RavenBot
             DamageMult = Mathf.Clamp(FixFloat(DamageMult, 1f), 0.1f, 5f);
             HealthRegenPerSecond = Mathf.Clamp(FixFloat(HealthRegenPerSecond, 0f), 0f, 2000f);
             AmmoRegenPerSecond = Mathf.Clamp(AmmoRegenPerSecond, 0, 9999);
+            PlayerHealthRegenPerSecond = Mathf.Clamp(FixFloat(PlayerHealthRegenPerSecond, 0f), 0f, 2000f);
+            PlayerAmmoRegenPerSecond = Mathf.Clamp(PlayerAmmoRegenPerSecond, 0, 9999);
+            PlayerMoveSpeed = Mathf.Clamp(FixFloat(PlayerMoveSpeed, 1f), 0.2f, 3.0f);
             WeaponPrimary = NormalizeWeaponValue(WeaponPrimary);
             WeaponSecondary = NormalizeWeaponValue(WeaponSecondary);
             WeaponGear1 = NormalizeWeaponValue(WeaponGear1);
@@ -222,6 +231,9 @@ namespace RavenBot
             sb.AppendLine("DamageMult=" + c.DamageMult.ToString("0.###", Inv));
             sb.AppendLine("HealthRegenPerSecond=" + c.HealthRegenPerSecond.ToString("0.###", Inv));
             sb.AppendLine("AmmoRegenPerSecond=" + c.AmmoRegenPerSecond.ToString(Inv));
+            sb.AppendLine("PlayerHealthRegenPerSecond=" + c.PlayerHealthRegenPerSecond.ToString("0.###", Inv));
+            sb.AppendLine("PlayerAmmoRegenPerSecond=" + c.PlayerAmmoRegenPerSecond.ToString(Inv));
+            sb.AppendLine("PlayerMoveSpeed=" + c.PlayerMoveSpeed.ToString("0.###", Inv));
             sb.AppendLine("AlwaysCharge=" + (c.AlwaysCharge ? "1" : "0"));
             sb.AppendLine("IgnoreFOV=" + (c.IgnoreFOV ? "1" : "0"));
             sb.AppendLine("CanSprint=" + (c.CanSprint ? "1" : "0"));
@@ -306,7 +318,7 @@ namespace RavenBot
     public class RavenBotPlugin : BaseUnityPlugin
     {
         public const string Guid = "com.machenike.ravenbot";
-        public const string Version = "2.3.0";
+        public const string Version = "2.4.0";
         public static RavenBotPlugin Instance;
 
         BotConfig cfg = new BotConfig();
@@ -329,6 +341,10 @@ namespace RavenBot
         float nextRuntimeApplyTime;
         float regenTimer;
         float nextRegenErrorLog;
+        Actor playerSpeedActor;
+        float playerSpeedBase = 1f;
+        float playerSpeedOutput = 1f;
+        bool playerSpeedTracked;
         int nextSeed;
         int nameCursor;
         List<string> namePool = new List<string>();
@@ -445,6 +461,7 @@ namespace RavenBot
 
         void OnDestroy()
         {
+            RestorePlayerMoveSpeed();
             Instance = null;
             if (harmony != null)
             {
@@ -492,6 +509,7 @@ namespace RavenBot
                 if (!runtimeEnabled)
                 {
                     liveSince = -1f;
+                    RestorePlayerMoveSpeed();
                     if (tracking && bots.Count > 0) DespawnAllBots();
                 }
             }
@@ -536,7 +554,11 @@ namespace RavenBot
             cfg = fresh;
             fileEnabled = fresh.Enabled;
             if (manual || enableChanged) runtimeEnabled = fresh.Enabled;
-            if (!runtimeEnabled) liveSince = -1f;
+            if (!runtimeEnabled)
+            {
+                liveSince = -1f;
+                RestorePlayerMoveSpeed();
+            }
             warnedWeapons.Clear();
             warnedSkins.Clear();
             RebuildNamePool();
@@ -753,6 +775,7 @@ namespace RavenBot
             {
                 liveSince = -1f;
                 regenTimer = 0f;
+                RestorePlayerMoveSpeed();
                 if (bots.Count > 0) DespawnAllBots();
                 return;
             }
@@ -786,6 +809,7 @@ namespace RavenBot
             TrimBots(activeTeams);
             UpdateRespawnSchedules(now);
             TickRegen(Time.deltaTime);
+            ApplyPlayerMoveSpeed();
 
             if (now >= nextRuntimeApplyTime)
             {
@@ -942,7 +966,9 @@ namespace RavenBot
 
         void TickRegen(float deltaTime)
         {
-            if (cfg == null || (cfg.HealthRegenPerSecond <= 0f && cfg.AmmoRegenPerSecond <= 0))
+            if (cfg == null ||
+                (cfg.HealthRegenPerSecond <= 0f && cfg.AmmoRegenPerSecond <= 0 &&
+                 cfg.PlayerHealthRegenPerSecond <= 0f && cfg.PlayerAmmoRegenPerSecond <= 0))
             {
                 regenTimer = 0f;
                 return;
@@ -961,37 +987,145 @@ namespace RavenBot
 
         void ApplyRegenPulse()
         {
-            bool heal = cfg.HealthRegenPerSecond > 0f;
-            bool replenishAmmo = cfg.AmmoRegenPerSecond > 0;
-            if (!heal && !replenishAmmo) return;
-            List<BotState> snapshot = new List<BotState>(bots.Values);
-            for (int i = 0; i < snapshot.Count; i++)
+            if (cfg == null) return;
+            bool healBots = cfg.HealthRegenPerSecond > 0f;
+            bool replenishBotAmmo = cfg.AmmoRegenPerSecond > 0;
+            if (healBots || replenishBotAmmo)
             {
-                BotState st = snapshot[i];
-                if (st.actor == null || st.actor.dead) continue;
-                try
+                List<BotState> snapshot = new List<BotState>(bots.Values);
+                for (int i = 0; i < snapshot.Count; i++)
                 {
-                    if (heal)
+                    BotState st = snapshot[i];
+                    if (st.actor == null || st.actor.dead) continue;
+                    try
                     {
-                        float max = st.actor.maxHealth;
-                        if (max > 0f && st.actor.health < max)
-                        {
-                            float next = st.actor.health + cfg.HealthRegenPerSecond;
-                            if (next < st.actor.health || next > max) next = max;
-                            st.actor.health = next;
-                        }
+                        if (healBots) ApplyHealthRegen(st.actor, cfg.HealthRegenPerSecond);
+                        if (replenishBotAmmo) RegenActorAmmo(st.actor, cfg.AmmoRegenPerSecond);
                     }
-                    if (replenishAmmo) RegenActorAmmo(st.actor, cfg.AmmoRegenPerSecond);
-                }
-                catch (Exception e)
-                {
-                    if (Time.unscaledTime >= nextRegenErrorLog)
+                    catch (Exception e)
                     {
-                        nextRegenErrorLog = Time.unscaledTime + 5f;
-                        LogWarning("regen error: " + e.Message);
+                        if (Time.unscaledTime >= nextRegenErrorLog)
+                        {
+                            nextRegenErrorLog = Time.unscaledTime + 5f;
+                            LogWarning("regen error: " + e.Message);
+                        }
                     }
                 }
             }
+            if (cfg.PlayerHealthRegenPerSecond > 0f || cfg.PlayerAmmoRegenPerSecond > 0)
+            {
+                ApplyPlayerRegenPulse();
+            }
+        }
+
+        void ApplyHealthRegen(Actor actor, float amount)
+        {
+            if (actor == null || actor.dead || amount <= 0f) return;
+            float max = actor.maxHealth;
+            if (max > 0f && actor.health < max)
+            {
+                float next = actor.health + amount;
+                if (next < actor.health || next > max) next = max;
+                actor.health = next;
+            }
+        }
+
+        Actor GetPlayerActor()
+        {
+            Actor player = null;
+            try
+            {
+                if (ActorManager.instance != null) player = ActorManager.instance.player;
+            }
+            catch { }
+            try
+            {
+                if (player == null) player = LocalPlayer.actor;
+            }
+            catch { }
+            return player;
+        }
+
+        void ApplyPlayerRegenPulse()
+        {
+            Actor player = GetPlayerActor();
+            if (player == null || player.dead) return;
+            try
+            {
+                if (cfg.PlayerHealthRegenPerSecond > 0f)
+                {
+                    ApplyHealthRegen(player, cfg.PlayerHealthRegenPerSecond);
+                }
+                if (cfg.PlayerAmmoRegenPerSecond > 0)
+                {
+                    RegenActorAmmo(player, cfg.PlayerAmmoRegenPerSecond);
+                }
+            }
+            catch (Exception e)
+            {
+                if (Time.unscaledTime >= nextRegenErrorLog)
+                {
+                    nextRegenErrorLog = Time.unscaledTime + 5f;
+                    LogWarning("player regen error: " + e.Message);
+                }
+            }
+        }
+
+        void ApplyPlayerMoveSpeed()
+        {
+            if (cfg == null) return;
+            Actor player = GetPlayerActor();
+            if (player == null || player.dead) return;
+            try
+            {
+                if (playerSpeedTracked && !ReferenceEquals(player, playerSpeedActor))
+                {
+                    playerSpeedTracked = false;
+                    playerSpeedActor = null;
+                }
+                if (!playerSpeedTracked)
+                {
+                    playerSpeedActor = player;
+                    playerSpeedBase = player.speedMultiplier;
+                    playerSpeedOutput = playerSpeedBase;
+                    playerSpeedTracked = true;
+                }
+                float current = player.speedMultiplier;
+                if (Mathf.Abs(current - playerSpeedOutput) > 0.0001f)
+                {
+                    // The game (for example Katana rage) wrote a new native speed multiplier.
+                    playerSpeedBase = current;
+                }
+                float desired = playerSpeedBase * cfg.PlayerMoveSpeed;
+                if (Mathf.Abs(current - desired) > 0.0001f) player.speedMultiplier = desired;
+                playerSpeedOutput = desired;
+            }
+            catch (Exception e)
+            {
+                if (Time.unscaledTime >= nextRegenErrorLog)
+                {
+                    nextRegenErrorLog = Time.unscaledTime + 5f;
+                    LogWarning("player speed error: " + e.Message);
+                }
+            }
+        }
+
+        void RestorePlayerMoveSpeed()
+        {
+            if (!playerSpeedTracked) return;
+            Actor player = playerSpeedActor;
+            playerSpeedActor = null;
+            playerSpeedTracked = false;
+            if (player == null) return;
+            try
+            {
+                float current = player.speedMultiplier;
+                if (Mathf.Abs(current - playerSpeedOutput) <= 0.0001f)
+                {
+                    player.speedMultiplier = playerSpeedBase;
+                }
+            }
+            catch { }
         }
 
         void RegenActorAmmo(Actor actor, int amount)

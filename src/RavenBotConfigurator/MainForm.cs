@@ -41,9 +41,9 @@ namespace RavenBotConfigurator
         Button btnRefreshWeapons;
         Label lblWeaponStatus;
 
-        // Tab 4: name prefix & regeneration
+        // Tab 4: name prefix, regeneration & player movement speed
         TextBox txtNamePrefix;
-        NumericUpDown numHealthRegen, numAmmoRegen;
+        NumericUpDown numHealthRegen, numAmmoRegen, numPlayerHealthRegen, numPlayerAmmoRegen, numPlayerMoveSpeed;
 
         // Tab 5: hotkeys / files / help
         ComboBox cboToggleKey, cboReloadKey;
@@ -57,7 +57,7 @@ namespace RavenBotConfigurator
 
         Timer weaponTimer;
         DateTime lastWeaponListWrite = DateTime.MinValue;
-        const string Version = "2.3.0";
+        const string Version = "2.4.0";
         bool suppressEvents;
 
         public MainForm()
@@ -473,30 +473,39 @@ namespace RavenBotConfigurator
 
         void BuildRecoveryTab(TabPage page)
         {
-            GroupBox grpName = MakeGroup(page, "机器人名字前缀", 14, 12, 784, 116);
-            AddLabel(grpName, "名字前缀", 16, 32, 80, 22);
+            GroupBox grpName = MakeGroup(page, "机器人名字前缀", 14, 12, 784, 104);
+            AddLabel(grpName, "名字前缀", 16, 30, 80, 22);
             txtNamePrefix = new TextBox();
-            txtNamePrefix.Location = new Point(104, 28);
+            txtNamePrefix.Location = new Point(104, 26);
             txtNamePrefix.Size = new Size(648, 23);
             txtNamePrefix.MaxLength = 64;
             grpName.Controls.Add(txtNamePrefix);
-            AddHint(grpName, "前缀会原样加在每个 RavenBot 机器人名字前面，例如填「[BOT] 」会显示为「[BOT] 原名字」。\r\n对自定义名字和游戏随机名字都生效；留空则只显示原名字，最多 64 个字符。保存后热应用到存活的机器人。", 104, 56, 648, 44);
+            AddHint(grpName, "前缀会原样加在每个 RavenBot 机器人名字前面，例如填「[BOT] 」会显示为「[BOT] 原名字」。\r\n对自定义名字和游戏随机名字都生效；留空则只显示原名字，最多 64 个字符。保存后热应用到存活的机器人。", 104, 54, 648, 42);
 
-            GroupBox grpRegen = MakeGroup(page, "每秒恢复（0 = 关闭）", 14, 140, 784, 164);
-            AddLabel(grpRegen, "每秒恢复生命值", 16, 34, 150, 22);
-            numHealthRegen = MakeNum(grpRegen, 180, 30, 100, 0, 2000, 1, 1);
-            AddLabel(grpRegen, "点/秒", 290, 34, 60, 22);
-            AddHint(grpRegen, "仅对存活的 RavenBot 生效，每秒恢复一次，最高恢复到机器人当前的最大生命值。", 356, 28, 410, 40);
+            GroupBox grpBotRegen = MakeGroup(page, "RavenBot 恢复（0 = 关闭）", 14, 124, 384, 194);
+            AddLabel(grpBotRegen, "每秒恢复生命值", 14, 34, 126, 22);
+            numHealthRegen = MakeNum(grpBotRegen, 142, 30, 90, 0, 2000, 1, 1);
+            AddLabel(grpBotRegen, "点/秒", 236, 34, 50, 22);
+            AddLabel(grpBotRegen, "每秒恢复备弹", 14, 74, 126, 22);
+            numAmmoRegen = MakeNum(grpBotRegen, 142, 70, 90, 0, 9999, 0, 1);
+            AddLabel(grpBotRegen, "发/秒", 236, 74, 50, 22);
+            AddHint(grpBotRegen, "仅对 RavenBot 管理的第三方机器人生效。\r\n生命补至其最大生命值；阵亡机器人不会复活。\r\n备弹逐武器补至上限，不改弹匣弹药；无限备弹不处理。", 14, 106, 354, 64);
 
-            AddLabel(grpRegen, "每秒恢复备弹", 16, 82, 150, 22);
-            numAmmoRegen = MakeNum(grpRegen, 180, 78, 100, 0, 9999, 0, 1);
-            AddLabel(grpRegen, "发/秒", 290, 82, 60, 22);
-            AddHint(grpRegen, "每秒为机器人携带的所有武器补充后备弹药，弹匣内弹药不变；每种武器最多补到自己的备弹上限，无限备弹的武器不处理。", 356, 70, 410, 56);
-            AddHint(grpRegen, "生命恢复与备弹恢复共用每秒一次的结算；设为 0 即关闭对应恢复。保存后约 0.4 秒热重载，无需重启游戏。", 16, 128, 748, 28);
+            GroupBox grpPlayerRegen = MakeGroup(page, "玩家恢复与移动（0 = 关闭恢复）", 414, 124, 384, 194);
+            AddLabel(grpPlayerRegen, "每秒恢复生命值", 14, 34, 126, 22);
+            numPlayerHealthRegen = MakeNum(grpPlayerRegen, 142, 30, 90, 0, 2000, 1, 1);
+            AddLabel(grpPlayerRegen, "点/秒", 236, 34, 50, 22);
+            AddLabel(grpPlayerRegen, "每秒恢复备弹", 14, 74, 126, 22);
+            numPlayerAmmoRegen = MakeNum(grpPlayerRegen, 142, 70, 90, 0, 9999, 0, 1);
+            AddLabel(grpPlayerRegen, "发/秒", 236, 74, 50, 22);
+            AddLabel(grpPlayerRegen, "移动速度倍率", 14, 114, 126, 22);
+            numPlayerMoveSpeed = MakeNum(grpPlayerRegen, 142, 110, 90, 0.2m, 3m, 2, 0.05m);
+            AddLabel(grpPlayerRegen, "倍", 236, 114, 50, 22);
+            AddHint(grpPlayerRegen, "仅对本地玩家生效，不影响队友、敌人或原生 AI。\r\n生命/备弹每秒恢复，阵亡时不恢复；备弹逐武器封顶。\r\n移动速度倍率 1 = 原版速度，范围 0.2–3.0。", 14, 142, 354, 48);
 
             Panel tip = new Panel();
-            tip.Location = new Point(14, 314);
-            tip.Size = new Size(784, 76);
+            tip.Location = new Point(14, 324);
+            tip.Size = new Size(784, 66);
             tip.BackColor = Color.FromArgb(232, 243, 255);
             tip.BorderStyle = BorderStyle.FixedSingle;
             page.Controls.Add(tip);
@@ -506,9 +515,9 @@ namespace RavenBotConfigurator
             lblTip.TextAlign = ContentAlignment.MiddleLeft;
             lblTip.BackColor = Color.FromArgb(232, 243, 255);
             lblTip.ForeColor = Color.FromArgb(25, 75, 130);
-            lblTip.Text = "恢复只作用于 RavenBot 插件管理的第三方机器人，不会修改玩家或游戏原生 AI。\r\n" +
-                "阵亡机器人不会被恢复效果复活；备弹恢复也不会替换或覆盖武器的备弹上限。\r\n" +
-                "游戏中保存设置会自动热重载；名字前缀与恢复数值会直接应用到存活机器人。";
+            lblTip.Text = "所有恢复共用每秒一次的结算；仅限单人模式，游戏暂停或打开菜单时不会累计。\r\n" +
+                "玩家恢复与移动速度只作用于本地玩家本人；RavenBot 恢复只作用于插件管理的第三方机器人。\r\n" +
+                "阵亡单位不会因恢复效果复活；恢复设为 0 关闭，移动速度 1 为原版，保存后约 0.4 秒自动热重载。";
             tip.Controls.Add(lblTip);
         }
 
@@ -584,10 +593,10 @@ namespace RavenBotConfigurator
                 "2. 调整参数后点击底部「保存并安装」：写入 BepInEx\\config\\RavenBot.ini，并安装/更新 BepInEx\\plugins\\RavenBot\\RavenBot.dll。\r\n" +
                 "3. 启动游戏并进入单人模式（Instant Action / 战役）。进入战斗约 0.75 秒后，第三方 AI 人机会以真实士兵身份编入小队并加入战斗。\r\n" +
                 "4. 保存设置后无需重启游戏：插件约 0.4 秒内自动热重载；游戏内按重载键（默认 F9）可立即重载。\r\n" +
-                "5. 在「名字与恢复」页可设置机器人名字前缀和每秒自动恢复的生命值、备弹量（0 = 关闭）；保存后同样会热应用到存活的机器人。\r\n" +
-                "6. 游戏内按开关热键（默认 F8）可随时启用/停用第三方人机，并移除已生成的机器人。\r\n" +
+                "5. 在「名字与恢复」页可设置机器人名字前缀，以及 RavenBot 和玩家各自的每秒恢复生命值、备弹量与玩家移动速度倍率（恢复 0 = 关闭，速度 1 = 原版）；保存后同样会热应用。\r\n" +
+                "6. 游戏内按开关热键（默认 F8）可随时启用/停用 RavenBot（含人机、玩家恢复与玩家移速），并移除已生成的机器人。\r\n" +
                 "7. 观察者模式（玩家无阵营）下，请在「数量与阵营」选择「仅红方（RAVEN）」「仅蓝方（EAGLE）」或「双方」；「敌人/友军」需要玩家已加入阵营。\r\n\r\n" +
-                "说明：反应时间、精度、爆头率、射程、速度、生命值、伤害倍率、名字前缀与每秒恢复量可在游戏运行中调整；武器、皮肤与自定义名字在机器人下次生成或复活时生效。武器/皮肤列表来自插件导出的 RavenBotWeapons.txt，首次运行游戏后生成，也可直接在武器/皮肤框中手动输入名称。";
+                "说明：反应时间、精度、爆头率、射程、速度、生命值、伤害倍率、名字前缀，以及 RavenBot 和玩家的每秒恢复量、玩家移动速度倍率可在游戏运行中调整；武器、皮肤与自定义名字在机器人下次生成或复活时生效。武器/皮肤列表来自插件导出的 RavenBotWeapons.txt，首次运行游戏后生成，也可直接在武器/皮肤框中手动输入名称。";
             grpHelp.Controls.Add(txtHelp);
         }
 
@@ -905,6 +914,9 @@ namespace RavenBotConfigurator
                 txtNamePrefix.Text = c.NamePrefix ?? "";
                 numHealthRegen.Value = ClampNum(numHealthRegen, (decimal)c.HealthRegenPerSecond);
                 numAmmoRegen.Value = ClampNum(numAmmoRegen, c.AmmoRegenPerSecond);
+                numPlayerHealthRegen.Value = ClampNum(numPlayerHealthRegen, (decimal)c.PlayerHealthRegenPerSecond);
+                numPlayerAmmoRegen.Value = ClampNum(numPlayerAmmoRegen, c.PlayerAmmoRegenPerSecond);
+                numPlayerMoveSpeed.Value = ClampNum(numPlayerMoveSpeed, (decimal)c.PlayerMoveSpeed);
                 cboSkin.Text = SkinValueToDisplay(c.SkinName);
                 chkShowOverlay.Checked = c.ShowOverlay;
                 SelectKey(cboToggleKey, c.ToggleKey);
@@ -950,6 +962,9 @@ namespace RavenBotConfigurator
             c.NamePrefix = txtNamePrefix.Text;
             c.HealthRegenPerSecond = (float)numHealthRegen.Value;
             c.AmmoRegenPerSecond = (int)numAmmoRegen.Value;
+            c.PlayerHealthRegenPerSecond = (float)numPlayerHealthRegen.Value;
+            c.PlayerAmmoRegenPerSecond = (int)numPlayerAmmoRegen.Value;
+            c.PlayerMoveSpeed = (float)numPlayerMoveSpeed.Value;
             c.SkinName = DisplayToSkinValue(cboSkin.Text);
             c.ShowOverlay = chkShowOverlay.Checked;
             string tk = SelectedKey(cboToggleKey);
